@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>現場採購清單</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbfe,#14162a);--card:light-dark(#fff,#1e2140);--ink:light-dark(#1b1f3b,#eceefa);--mute:light-dark(#5d6385,#a3a8c8);--line:light-dark(#e1e4f0,#30355c);--band:light-dark(#3f53a0,#232a55);--rose:light-dark(#c9466b,#f08aa6);--rosebg:light-dark(#fde8ee,#3a2238);--ok:light-dark(#1f7a4d,#7fdcae);--okbg:light-dark(#e3f5ec,#173a2b);--warn:light-dark(#8a5200,#f2c26b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px}
+:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:18px max(4vw,14px) 14px}
+header h1{margin:0 0 4px;font-size:clamp(20px,5vw,28px);line-height:1.15}
+header p{margin:0;font-size:14px;opacity:.85}
+.top{position:sticky;top:0;z-index:5;background:var(--band);color:#fff;padding:8px max(4vw,14px) 12px}
+.bar{height:8px;background:rgb(255 255 255/.25);border-radius:9px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:#7fdcae}
+main{max-width:760px;margin:0 auto;padding:0 max(4vw,14px) 40px}
+.prod{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:14px 0;overflow:hidden}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.ph b{font-size:18px}.muted{color:var(--mute);font-size:14px}
+.row{display:grid;grid-template-columns:60px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 14px;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.vn{font-size:22px;font-weight:700;text-align:center}
+.need{font-size:14px;color:var(--mute)}.need b{font-size:18px;color:var(--ink)}
+.tag{display:inline-block;white-space:nowrap;font-size:12px;border-radius:99px;padding:0 8px;margin-left:4px;vertical-align:1px}
+.me{background:var(--rose);color:#fff}.mb{background:var(--rosebg);color:var(--rose)}
+.row.full{background:var(--okbg)}.row.full .vn{color:var(--ok)}
+.row.over .left{color:var(--warn)}
+.ctr{display:flex;align-items:center;gap:6px}.ctr button{width:52px;font-size:22px;padding:0}
+.cnt{min-width:34px;text-align:center;font-size:24px;font-weight:700}
+.foot{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.pri{background:var(--rose);border-color:var(--rose);color:#fff;font-weight:700}
+.note{font-size:14px;color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:10px 14px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;opacity:0;transition:.25s;pointer-events:none}
+#toast.show{opacity:1}
+textarea{width:100%;min-height:160px;font:inherit;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><h1>202612 Snow with Miniteen 香港快閃</h1><p>現場採購清單・買到一個就按 ＋（確定 + 可能都要買）</p></header>
+<div class="top"><div id="sum">載入中…</div><div class="bar"><i id="pbar" style="width:0"></i></div></div>
+<main><div id="list"></div>
+<div class="foot"><button class="pri" id="copy">複製買到的數量（傳給 Ruby）</button><button id="reset">全部歸零</button></div>
+<textarea id="out" readonly hidden></textarea>
+<p class="note">數字只存在這支手機的瀏覽器裡，換手機或清除瀏覽資料會不見。買完記得按「複製」傳給 Ruby。<br>「可能」是客人還在考慮的，也先買；多的會轉庫存。<br>清單更新時間：2026/12/5</p></main>
+<div id="toast" role="status"></div>
+<script>
+{
+const G=[{"name": "手機支架", "rows": [{"v": "哲", "k": "手機支架|哲", "f": 8, "m": 1, "me": 0}, {"v": "漢", "k": "手機支架|漢", "f": 7, "m": 2, "me": 0}, {"v": "秀", "k": "手機支架|秀", "f": 4, "m": 0, "me": 0}, {"v": "榮", "k": "手機支架|榮", "f": 9, "m": 0, "me": 0}, {"v": "圓", "k": "手機支架|圓", "f": 10, "m": 0, "me": 0}, {"v": "勳", "k": "手機支架|勳", "f": 4, "m": 0, "me": 1}, {"v": "八", "k": "手機支架|八", "f": 1, "m": 0, "me": 0}, {"v": "奎", "k": "手機支架|奎", "f": 13, "m": 0, "me": 0}, {"v": "碩", "k": "手機支架|碩", "f": 6, "m": 1, "me": 0}, {"v": "寛", "k": "手機支架|寛", "f": 5, "m": 0, "me": 0}, {"v": "燦", "k": "手機支架|燦", "f": 4, "m": 0, "me": 0}]}, {"name": "坐娃（原皮）", "rows": [{"v": "哲", "k": "坐娃（原皮）|哲", "f": 2, "m": 1, "me": 0}, {"v": "勳", "k": "坐娃（原皮）|勳", "f": 1, "m": 0, "me": 0}, {"v": "奎", "k": "坐娃（原皮）|奎", "f": 1, "m": 0, "me": 0}, {"v": "寛", "k": "坐娃（原皮）|寛", "f": 1, "m": 0, "me": 0}]}, {"name": "大頭吊飾（原皮）", "rows": [{"v": "漢", "k": "大頭吊飾（原皮）|漢", "f": 1, "m": 0, "me": 0}]}, {"name": "零錢包（原皮）", "rows": [{"v": "奎", "k": "零錢包（原皮）|奎", "f": 3, "m": 0, "me": 0}]}, {"name": "滑鼠墊", "rows": [{"v": "不分款", "k": "滑鼠墊|_", "f": 0, "m": 6, "me": 0}]}];
+const KEY='buylist-202612';
+let got={};try{got=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(got))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)};
+function render(){
+  let T=0,B=0;
+  document.getElementById('list').innerHTML=G.map(g=>{
+    let gt=0,gb=0;
+    const rows=g.rows.map(r=>{const t=r.f+r.m,n=got[r.k]||0;gt+=t;gb+=Math.min(n,t);
+      const cls=n>=t?'full':'',over=n>t?' over':'';
+      return '<div class="row '+cls+over+'"><div class="vn">'+esc(r.v)+'</div><div class="need">要買 <b>'+t+'</b>'+(r.me?'<span class="tag me">含 Ruby 自用 '+r.me+'</span>':'')+(r.m?'<span class="tag mb">'+r.m+' 個是可能</span>':'')+'<br><span class="left">'+(t>n?'還差 '+(t-n):n>t?'多買 '+(n-t)+'（轉庫存）':'夠了 ✓')+'</span></div><div class="ctr"><button data-k="'+esc(r.k)+'" data-d="-1" aria-label="減一">−</button><span class="cnt">'+n+'</span><button data-k="'+esc(r.k)+'" data-d="1" aria-label="加一">＋</button></div></div>'}).join('');
+    T+=gt;B+=gb;
+    return '<section class="prod"><div class="ph"><b>'+esc(g.name)+'</b><span class="muted">'+gb+' / '+gt+'</span></div>'+rows+'</section>'}).join('');
+  document.getElementById('sum').textContent='已買 '+B+' / 要買 '+T;
+  document.getElementById('pbar').style.width=(T?Math.round(B/T*100):0)+'%';
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k){got[b.dataset.k]=Math.max(0,(got[b.dataset.k]||0)+(+b.dataset.d));save();render();return}
+  if(b.id==='copy'){
+    const L=['【已買數量】'];for(const g of G)for(const r of g.rows){const n=got[r.k]||0;L.push(g.name+(r.v==='不分款'?'':' '+r.v)+'：'+n+' / '+(r.f+r.m))}
+    const txt=L.join('\n');const o=document.getElementById('out');o.value=txt;o.hidden=false;
+    try{await navigator.clipboard.writeText(txt);toast('已複製，貼到 LINE 傳給 Ruby')}catch(er){o.focus();o.select();toast('請長按下方文字複製')}
+    return}
+  if(b.id==='reset'){if(b.dataset.arm){got={};save();render();b.textContent='全部歸零';delete b.dataset.arm;toast('已歸零')}else{b.dataset.arm=1;b.textContent='再按一次確定歸零'}}
+});
+render();
+}
+</script>
+</body></html>
