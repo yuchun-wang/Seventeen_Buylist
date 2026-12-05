@@ -167,6 +167,7 @@ function alloc(){
     const v=it.v||'_',k=it.p+'|'+v,n=it.q||1,key=o.id+'|'+i;
     const nd=((need[it.p]??={})[v]??={f:0,m:0});
     if(o.status==='取消'){res[key]={s:'x',g:0,n};return}
+    if(prod(it.p)?.off){res[key]={s:'x',g:0,n,off:true};return}
     if(!FIRM.has(o.status)||prod(it.p)?.maybe){nd.m+=n;later.push([k,n,key]);return}
     nd.f+=n;if(o.personal)nd.p=(nd.p||0)+n;const g=take(k,n);
     const done=prod(it.p)?.done;
@@ -187,7 +188,7 @@ function info(o,A){
   });
   return{lines,est,due,noPrice,open};
 }
-const badge=r=>({got:'買到',fail:'沒買到',part:`買到 ${r.g}/${r.n}`,wait:r.g?`已買 ${r.g}/${r.n}`:'等待採購',tbd:r.g?`報價中・已先買 ${r.g}`:'報價中',x:'取消'})[r.s];
+const badge=r=>({got:'買到',fail:'沒買到',part:`買到 ${r.g}/${r.n}`,wait:r.g?`已買 ${r.g}/${r.n}`:'等待採購',tbd:r.g?`報價中・已先買 ${r.g}`:'報價中',x:r.off?'已拿掉':'取消'})[r.s];
 
 function msg(o,kind){
   const A=alloc(),I=info(o,A),L=[];
@@ -220,7 +221,7 @@ let bf='left',trip={items:{}},trips=[];
 function vBuy(){
   if(!products.length)return V.innerHTML=`<p class="empty">還沒有商品，先到「設定」新增。</p>`;
   const A=stagedAlloc();STAGE=true;let spendH=0,allT=0,allB=0,allL=0,secs='';
-  for(const p of sortedP()){
+  for(const p of sortedP().filter(p=>!p.off)){
     const vs=[...new Set([...(p.variants&&p.variants.length?p.variants:['_']),...Object.keys(A.need[p.id]||{}),...Object.keys(p.bought||{})])];
     let tf=0,tb=0,tl=0;const rows=[],cold=[];
     for(const v of vs){const nd=(A.need[p.id]||{})[v]||{f:0,m:0},n=bought(p,v),t=nd.f+nd.m,l=Math.max(0,t-n);
@@ -332,7 +333,7 @@ function vNew(){
   <div class="two"><div><label for="fch">從哪裡來</label><select id="fch">${CH.map(c=>`<option${c===d.channel?' selected':''}>${c}</option>`).join('')}</select></div><div><label for="fst">狀態</label><select id="fst">${ST.map(s=>`<option${s===d.status?' selected':''}>${s}</option>`).join('')}</select></div></div>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="fpers" style="width:22px;min-height:22px"${d.personal?' checked':''}> 自用（不算收益和成本，另外結算）</label>
   <label>要買什麼</label><div class="sel" id="fsel"></div>
-  ${sortedP().map(p=>`<div class="pk"><div class="pkn">${esc(p.name)} <span class="muted">${p.twd?'NT$'+p.twd:'未定價'}</span></div><div class="chips">${(p.variants&&p.variants.length?p.variants:['_']).map(v=>`<button class="chip add" data-add="${esc(p.id)}" data-v="${esc(v)}">${esc(vname(v)||'＋ 加入')}</button>`).join('')}</div></div>`).join('')||'<p class="muted">先到「設定」新增商品</p>'}
+  ${sortedP().filter(p=>!p.off).map(p=>`<div class="pk"><div class="pkn">${esc(p.name)} <span class="muted">${p.twd?'NT$'+p.twd:'未定價'}</span></div><div class="chips">${(p.variants&&p.variants.length?p.variants:['_']).map(v=>`<button class="chip add" data-add="${esc(p.id)}" data-v="${esc(v)}">${esc(vname(v)||'＋ 加入')}</button>`).join('')}</div></div>`).join('')||'<p class="muted">先到「設定」新增商品</p>'}
   <label for="fn">備註</label><textarea id="fn" rows="2" placeholder="例如：想看實體照、要寄 7-11">${esc(d.note)}</textarea>
   <div class="row"><button class="pri" id="fsave">儲存${d.id?'':'並複製登記確認'}</button><button id="fcancel">取消</button>${d.id?'<button class="danger" id="fdel">刪除這筆</button>':''}</div>
   <p class="tip">防漏單：每收到一則下單私訊，就在這裡登記，再把「登記確認」訊息貼回給客人。之後滑 Threads 收件匣時，<b>最後一則不是你的確認訊息的對話，就是還沒登記的單</b>。</p></div>`;
@@ -380,11 +381,11 @@ function vSetup(){
   <h2>檔期設定</h2><div class="set form"><label for="ct">檔期名稱</label><input id="ct" value="${esc(cfg.title)}"><label for="cr">港幣匯率（成本 = HKD × 匯率）</label><input id="cr" inputmode="decimal" value="${esc(cfg.rate)}"><label for="cp">匯款資訊（對帳訊息最後會附上）</label><textarea id="cp" rows="3" placeholder="例如：國泰 013 帳號…／收到請回傳末五碼">${esc(cfg.payInfo)}</textarea><label for="cn">客人追蹤頁的公告</label><textarea id="cn" rows="3">${esc(cfg.notice||'')}</textarea><div class="row" style="margin-bottom:0"><button class="pri" id="csave">儲存設定</button></div></div>
   <h2>商品</h2><p class="muted">用 ↑ ↓ 調整順序，採購頁和新增訂單頁都會照這個順序排。</p>${sortedP().map(p=>pForm(p)).join('')}<div class="row"><button id="padd">＋ 新增商品</button></div><h2>搬家</h2><div class="set"><p class="muted">把全部商品、訂單和設定匯出成一段文字，貼到新網站的「匯入資料」就能搬過去。</p><div class="row" style="margin-top:0"><button id="exportall">匯出全部資料</button></div><label for="impt" style="display:block;font-size:14px;color:var(--mute);margin:12px 0 4px">匯入資料（把舊網站匯出的文字貼在這裡）</label><textarea id="impt" rows="3" placeholder="貼上匯出的文字"></textarea><div class="row" style="margin-bottom:0"><button class="pri" id="importall">匯入</button></div></div><div style="height:30px"></div>`;
 }
-const pForm=p=>`<div class="set form" data-pf="${esc(p.id)}"><div class="three"><div><label>商品名稱</label><input name="name" value="${esc(p.name)}"></div><div><label>港幣進價</label><input name="hkd" inputmode="decimal" value="${esc(p.hkd??'')}"></div><div><label>台幣售價</label><input name="twd" inputmode="decimal" value="${esc(p.twd??'')}"></div></div><label>款式／成員（用空白分開，不分款就留空）</label><input name="variants" value="${esc((p.variants||[]).join(' '))}"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="maybe" style="width:22px;min-height:22px"${p.maybe?' checked':''}> 還在報價：這個商品的訂單全部算「可能」，先不分配</label><div class="row" style="margin-bottom:0"><button class="pri" data-psave="${esc(p.id)}">儲存</button><button data-pmove="${esc(p.id)}" data-dir="-1" aria-label="往上移">↑ 上移</button><button data-pmove="${esc(p.id)}" data-dir="1" aria-label="往下移">↓ 下移</button><button class="danger" data-pdel="${esc(p.id)}">刪除商品</button></div></div>`;
+const pForm=p=>`<div class="set form" data-pf="${esc(p.id)}"><div class="three"><div><label>商品名稱</label><input name="name" value="${esc(p.name)}"></div><div><label>港幣進價</label><input name="hkd" inputmode="decimal" value="${esc(p.hkd??'')}"></div><div><label>台幣售價</label><input name="twd" inputmode="decimal" value="${esc(p.twd??'')}"></div></div><label>款式／成員（用空白分開，不分款就留空）</label><input name="variants" value="${esc((p.variants||[]).join(' '))}"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="maybe" style="width:22px;min-height:22px"${p.maybe?' checked':''}> 還在報價：這個商品的訂單全部算「可能」，先不分配</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="off" style="width:22px;min-height:22px"${p.off?' checked':''}> 拿掉這個商品：採購頁、新增訂單、金額和客人頁都不顯示（之後可以再打勾取消）</label><div class="row" style="margin-bottom:0"><button class="pri" data-psave="${esc(p.id)}">儲存</button><button data-pmove="${esc(p.id)}" data-dir="-1" aria-label="往上移">↑ 上移</button><button data-pmove="${esc(p.id)}" data-dir="1" aria-label="往下移">↓ 下移</button><button class="danger" data-pdel="${esc(p.id)}">刪除商品</button></div></div>`;
 async function saveP(id){
   const f=document.querySelector(`[data-pf="${CSS.escape(id)}"]`),g=n=>f.querySelector(`[name=${n}]`).value.trim();
   const num=s=>s===''?null:Number(s);const p=prod(id);
-  const body={name:g('name')||'未命名商品',hkd:num(g('hkd')),twd:num(g('twd')),variants:g('variants').split(/[\s,，、]+/).filter(Boolean),maybe:f.querySelector('[name=maybe]').checked,sort:p?.sort??products.length+1,bought:p?.bought||{},done:!!p?.done};
+  const body={name:g('name')||'未命名商品',hkd:num(g('hkd')),twd:num(g('twd')),variants:g('variants').split(/[\s,，、]+/).filter(Boolean),maybe:f.querySelector('[name=maybe]').checked,off:f.querySelector('[name=off]').checked,sort:p?.sort??products.length+1,bought:p?.bought||{},done:!!p?.done};
   try{await db.doc('products/'+id).set(body);toast('商品已儲存')}catch(e){fail(e)}
 }
 
@@ -402,7 +403,7 @@ let first=true;
 let renamed=false;
 function onData(){
   if(!got.p||!got.o)return;syncPub();
-  if(!renamed&&db){renamed=true;for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}$('#stat').textContent='';
+  if(!renamed&&db){renamed=true;for(const p of products)if(/坐娃|零錢包/.test(p.name||'')&&p.off===undefined)db.doc('products/'+p.id).update({off:true}).catch(fail);for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}$('#stat').textContent='';
   if(first){first=false;return render()}
   $('#ttl').textContent=cfg.title||'代購訂單';
   if(view==='new'){dupCheck();return}if(view==='setup')return;
