@@ -400,9 +400,16 @@ function render(){
 function go(){const h=location.hash.slice(1);view=['buy','orders','new','pack','setup'].includes(h)?h:'orders';if(view!=='new')draft=null;if(db)render()}
 addEventListener('hashchange',()=>{go();scrollTo(0,0)});
 let first=true;
-let renamed=false;
+let renamed=false,zBusy=false;
+function migrateZhe(){if(zBusy||!db)return;const R=x=>typeof x==='string'?x.replace(/哲/g,'喆'):x,RK=o=>{const r={};for(const[k,v]of Object.entries(o||{})){const nk=R(k);r[nk]=(typeof v==='number'&&typeof r[nk]==='number')?r[nk]+v:v}return r};
+     const has=o=>JSON.stringify(o||'').includes('哲'),ops=[];
+     for(const p of products)if(has({v:p.variants,b:Object.keys(p.bought||{}),n:p.name})){const{id,...d}=p;ops.push(['set','products/'+id,{...d,name:R(d.name),variants:(d.variants||[]).map(R),bought:RK(d.bought)}])}
+     for(const o of orders)if(has(o.items))ops.push(['update','orders/'+o.id,{items:o.items.map(it=>({...it,v:R(it.v)}))}]);
+     if(has(Object.keys(trip.items||{})))ops.push(['set','config/trip',{...trip,items:RK(trip.items)}]);
+     for(const t of trips)if(has(Object.keys(t.items||{}))){const{id,...d}=t;ops.push(['set','trips/'+id,{...d,items:RK(d.items)}])}
+     if(ops.length){zBusy=true;db.ops(ops).then(()=>toast('已把「哲」全部改成「喆」')).catch(fail).finally(()=>setTimeout(()=>zBusy=false,1500))}}
 function onData(){
-  if(!got.p||!got.o)return;syncPub();
+  if(!got.p||!got.o)return;syncPub();migrateZhe();
   if(!renamed&&db){renamed=true;for(const p of products)if(/坐娃|零錢包/.test(p.name||'')&&p.off===undefined)db.doc('products/'+p.id).update({off:true}).catch(fail);for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}$('#stat').textContent='';
   if(first){first=false;return render()}
   $('#ttl').textContent=cfg.title||'代購訂單';
