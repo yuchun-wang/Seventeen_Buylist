@@ -399,8 +399,10 @@ function render(){
 function go(){const h=location.hash.slice(1);view=['buy','orders','new','pack','setup'].includes(h)?h:'orders';if(view!=='new')draft=null;if(db)render()}
 addEventListener('hashchange',()=>{go();scrollTo(0,0)});
 let first=true;
+let renamed=false;
 function onData(){
-  if(!got.p||!got.o)return;syncPub();$('#stat').textContent='';
+  if(!got.p||!got.o)return;syncPub();
+  if(!renamed&&db){renamed=true;for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}$('#stat').textContent='';
   if(first){first=false;return render()}
   $('#ttl').textContent=cfg.title||'代購訂單';
   if(view==='new'){dupCheck();return}if(view==='setup')return;
@@ -484,7 +486,7 @@ let unsubs=[],legacyDone=false,pubs={},pubGot=false,pubTimer=null;
 const rid=()=>{const a=crypto.getRandomValues(new Uint8Array(18));return [...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
 function pubPayload(o,A){const I=info(o,A);
   return{t:cfg.title||'',nt:cfg.notice||'',c:o.customer||'',st:o.status||'',oid:o.id,
-    lines:I.lines.filter(l=>l.r.s!=='x').map(l=>({n:(prod(l.it.p)||{}).name||'?',v:vname(l.it.v)||'',q:l.r.n,g:Math.min(l.r.g,l.r.n),s:l.r.s})),
+    lines:I.lines.filter(l=>l.r.s!=='x').map(l=>({n:(prod(l.it.p)||{}).name||'?',v:vname(l.it.v)||'',q:l.r.n,g:Math.min(l.r.g,l.r.n),s:l.r.s,p:l.pr||0})),
     amt:I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due)}}
 function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(async()=>{
   if(!db||!pubGot||!got.p||!got.o)return;const A=alloc(),ops=[],live=new Set();
