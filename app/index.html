@@ -46,6 +46,21 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 .ph{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
 .ph b{font-size:18px}.ph .muted{white-space:nowrap}
 .bar{height:6px;background:var(--line);border-radius:9px;overflow:hidden;flex-basis:100%}.bar i{display:block;height:100%;background:var(--ok)}
+.brow{display:grid;grid-template-columns:52px 1fr auto 1fr;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+.brow.ok{background:var(--okbg)}.brow.ok .vn{color:var(--ok)}
+.bc{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.bc .lb,.bsum .lb{font-size:12px;color:var(--mute);letter-spacing:.05em}
+.bc .big{font-size:24px;font-weight:700;line-height:1.1}
+.bc.left .big{color:var(--rose)}.bc .big.zero{color:var(--mute)}
+.bc .done{font-size:24px;font-weight:700;color:var(--ok);line-height:1.1}
+.bc .sub{font-size:11px;color:var(--mute);white-space:nowrap}
+.brow .ctr{gap:4px}.brow .ctr button{width:44px;min-height:44px;font-size:22px}
+.brow input.cnt{width:52px;min-height:44px;padding:0;text-align:center;font-size:22px;font-weight:700;-moz-appearance:textfield}
+.brow input.cnt::-webkit-inner-spin-button,.brow input.cnt::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ph .pl{font-size:15px;white-space:nowrap}.ph .pl b{color:var(--rose);font-size:18px}
+.bsum{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+.bsum b{font-size:28px;margin:0 4px}.bsum div:first-child b{color:var(--rose)}
+@media (max-width:380px){.brow{grid-template-columns:40px 1fr auto 1fr;gap:4px;padding:10px 8px}.brow .ctr button{width:38px}.brow input.cnt{width:44px}}
 .trow{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line)}
 .trow:first-of-type{border-top:0}.vn{font-size:22px;font-weight:700;text-align:center}
 .need b{font-size:18px}.need{font-size:14px;color:var(--mute)}.need b{color:var(--ink)}
@@ -192,25 +207,38 @@ function openMsg(o,kind){
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast('已複製，可以貼到 Threads 了')}catch(e){const m=$('#mtext');m.focus();m.select();toast('請長按選取文字後複製')}}
 
 /* ---------- 採購 ---------- */
+let bf='left';
 function vBuy(){
   if(!products.length)return V.innerHTML=`<p class="empty">還沒有商品，先到「設定」新增。</p>`;
-  const A=alloc();let spendH=0,h=`<p class="lede">買到一個就按 ＋。<b>確定</b>和<b>可能</b>都要買；系統先分給確定的客人（照下單先後），剩下的再留給可能的。</p>`;
+  const A=alloc();let spendH=0,allT=0,allB=0,allL=0,secs='';
   for(const p of sortedP()){
     const vs=[...new Set([...(p.variants&&p.variants.length?p.variants:['_']),...Object.keys(A.need[p.id]||{}),...Object.keys(p.bought||{})])];
-    let tf=0,tb=0;const hot=[],cold=[];
-    for(const v of vs){const nd=(A.need[p.id]||{})[v]||{f:0,m:0},n=bought(p,v),t=nd.f+nd.m;tf+=t;tb+=Math.min(n,t);spendH+=n*(p.hkd||0);
-      const cls=t&&n>=t?'full':'',over=n>t?' over':'';
-      const r=`<div class="trow ${cls}${over}"><div class="vn">${esc(vname(v)||'—')}</div><div class="need"><b>${nd.f}</b> 確定${nd.p?`<span class="mine">含自用 ${nd.p}</span>`:''}${nd.m?` · ${nd.m} 可能`:''}<br>${t>n?`還差 ${t-n}`:t?'夠了 ✓':''}</div><div class="ctr"><button data-b="-1" data-p="${esc(p.id)}" data-v="${esc(v)}" aria-label="減一">−</button><span class="cnt">${n}</span><button data-b="1" data-p="${esc(p.id)}" data-v="${esc(v)}" aria-label="加一">＋</button></div></div>`;
-      (nd.f||nd.m||n?hot:cold).push(r)}
-    h+=`<section class="prod"><div class="ph"><span><b>${esc(p.name)}</b> <span class="muted">${p.hkd?'HK$'+p.hkd:'未填港幣價'}</span> ${p.done?'<span class="done-tag">已結束採購</span>':''}${p.maybe?'<span class="done-tag">報價中・全部算可能</span>':''}</span><span class="muted">買到 ${tb} / 需要 ${tf}</span><div class="bar"><i style="width:${tf?Math.round(tb/tf*100):0}%"></i></div></div>${hot.join('')||'<p class="muted" style="padding:0 14px">目前沒有人訂</p>'}${cold.length?`<details><summary>其他款（目前沒人訂）</summary>${cold.join('')}</details>`:''}<div style="padding:10px 14px;border-top:1px solid var(--line)"><button data-done="${esc(p.id)}">${p.done?'重新開放採購':'這個商品結束採購（沒買到的會標成沒買到）'}</button></div></section>`;
+    let tf=0,tb=0,tl=0;const rows=[],cold=[];
+    for(const v of vs){const nd=(A.need[p.id]||{})[v]||{f:0,m:0},n=bought(p,v),t=nd.f+nd.m,l=Math.max(0,t-n);
+      tf+=t;tb+=Math.min(n,t);tl+=l;spendH+=n*(p.hkd||0);
+      const sub=[nd.m?`含可能 ${nd.m}`:'',nd.p?`含自用 ${nd.p}`:''].filter(Boolean).join('・');
+      const r=`<div class="brow${l?'':' ok'}"><div class="vn">${esc(vname(v)||'—')}</div>
+        <div class="bc"><span class="lb">要買</span><span class="big">${t}</span>${sub?`<span class="sub">${sub}</span>`:''}</div>
+        <div class="bc"><span class="lb">已買</span><div class="ctr"><button data-b="-1" data-p="${esc(p.id)}" data-v="${esc(v)}" aria-label="已買減一">−</button><input class="cnt" type="number" inputmode="numeric" min="0" value="${n}" data-bset="${esc(p.id)}" data-v="${esc(v)}" aria-label="${esc(p.name+' '+(vname(v)||''))} 已買數量"><button data-b="1" data-p="${esc(p.id)}" data-v="${esc(v)}" aria-label="已買加一">＋</button></div></div>
+        <div class="bc left"><span class="lb">還差</span>${l?`<span class="big">${l}</span>`:t?`<span class="done">✓</span>`:'<span class="big zero">0</span>'}${n>t?`<span class="sub">多 ${n-t} → 庫存</span>`:''}</div></div>`;
+      if(!(t||n))cold.push(r);else if(bf==='all'||l)rows.push(r)}
+    allT+=tf;allB+=tb;allL+=tl;
+    if(bf==='left'&&!tl)continue;
+    secs+=`<section class="prod"><div class="ph"><span><b>${esc(p.name)}</b> <span class="muted">${p.hkd?'HK$'+p.hkd:'未填港幣價'}</span> ${p.done?'<span class="done-tag">已結束採購</span>':''}${p.maybe?'<span class="done-tag">報價中・全部算可能</span>':''}</span><span class="pl">${tl?`還差 <b>${tl}</b>`:'全部買齊 ✓'}<span class="muted"> ・已買 ${tb}/${tf}</span></span><div class="bar"><i style="width:${tf?Math.round(tb/tf*100):0}%"></i></div></div>${rows.join('')||'<p class="muted" style="padding:10px 14px;margin:0">目前沒有人訂</p>'}${bf==='all'&&cold.length?`<details><summary>其他款（目前沒人訂）</summary>${cold.join('')}</details>`:''}${bf==='all'?`<div style="padding:10px 14px;border-top:1px solid var(--line)"><button data-done="${esc(p.id)}">${p.done?'重新開放採購':'這個商品結束採購（沒買到的會標成沒買到）'}</button></div>`:''}</section>`;
   }
+  let h=`<div class="bsum"><div><span class="lb">還差</span><b>${allL}</b> 個</div><div><span class="lb">已買</span><b>${allB}</b> / ${allT}</div><div class="bar"><i style="width:${allT?Math.round(allB/allT*100):0}%"></i></div></div>
+  <div class="chips" style="margin:10px 0"><button class="chip${bf==='left'?' on':''}" data-bf="left">只看還差的</button><button class="chip${bf==='all'?' on':''}" data-bf="all">全部商品</button></div>
+  <p class="lede">買到一個按 ＋，也可以直接點數字輸入（例如照收據一次填 5）。「要買」包含確定和可能的單，系統先分給確定的客人。</p>`;
+  h+=secs||`<p class="empty">全部都買齊了 🎉</p>`;
   const stock=[];for(const p of sortedP())for(const k in A.left){const [pid,v]=k.split('|');if(pid===p.id&&A.left[k]>0)stock.push([p,v,A.left[k]])}
   h+=`<section class="prod"><div class="ph"><b>庫存（買了還沒分給任何人）</b><span class="muted">共 ${stock.reduce((a,x)=>a+x[2],0)} 個</span></div>${stock.length?`<ul class="lines" style="padding:4px 14px">${stock.map(([p,v,n])=>`<li><span>${esc(p.name+(vname(v)?' '+v:''))}</span><em>×${n}</em></li>`).join('')}</ul><div style="padding:10px 14px;border-top:1px solid var(--line)"><button id="stockcopy">複製現貨清單（貼到 Threads 賣）</button></div>`:'<p class="muted" style="padding:0 14px">目前沒有多的。有人取消、或買超過訂單數，就會出現在這裡；之後新增的訂單會自動先從庫存分配。</p>'}</section>`;
   h+=`<div class="spend"><span>現場已花 <b>HK$${spendH.toLocaleString()}</b></span><span class="muted">約 ${money(spendH*(cfg.rate||4.3))}（匯率 ${cfg.rate||4.3}）</span></div>`;
+  const ae=document.activeElement,keep=ae&&ae.dataset&&ae.dataset.bset?[ae.dataset.bset,ae.dataset.v]:null;
   V.innerHTML=h;
+  if(keep){const el=V.querySelector(`input[data-bset="${CSS.escape(keep[0])}"][data-v="${CSS.escape(keep[1])}"]`);el&&el.focus()}
 }
-function bump(pid,v,d){
-  const p=prod(pid);if(!p)return;const n=Math.max(0,bought(p,v)+d);
+function bump(pid,v,d,abs){
+  const p=prod(pid);if(!p)return;const n=Math.max(0,abs!=null?abs:bought(p,v)+d);
   (pend[pid]??={})[v]=n;vBuy();
   clearTimeout(timers[pid]);timers[pid]=setTimeout(()=>{
     const snap={...pend[pid]};
@@ -320,6 +348,7 @@ function onData(){
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button,a');if(!b)return;const ds=b.dataset;
   if(b.matches('nav a')&&ds.v==='new'){draft=null;if(view==='new'&&db){e.preventDefault();vNew()}return}
+  if(ds.bf){bf=ds.bf;return vBuy()}
   if(ds.b)return bump(ds.p,ds.v,+ds.b);
   if(ds.done){const p=prod(ds.done);try{await db.doc('products/'+p.id).update({done:!p.done})}catch(er){fail(er)}return}
   if(ds.f){fst=ds.f;return oList()}
@@ -359,6 +388,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',async e=>{
   const t=e.target,ds=t.dataset;
   try{
+    if(ds.bset){const n=parseInt(t.value,10);if(Number.isFinite(n)&&n>=0)bump(ds.bset,ds.v,0,n);else vBuy();return}
     if(ds.st)await db.doc('orders/'+ds.st).update({status:t.value});
     if(ds.pk)await db.doc('orders/'+ds.pk).update({packed:t.checked});
   }catch(er){fail(er)}
