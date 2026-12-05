@@ -15,6 +15,7 @@ main{max-width:560px;margin:-14px auto 40px;padding:0 14px}
 ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}
 .tag{font-size:13px;border-radius:99px;padding:2px 10px;white-space:nowrap;align-self:center;background:var(--warnbg);color:var(--warn)}
 .tag.got{background:var(--okbg);color:var(--ok)}.tag.fail{background:var(--rosebg);color:var(--rose)}
+.notice{background:var(--rosebg);border-color:var(--rose)}.notice p{margin:4px 0 0}
 .amt{display:flex;justify-content:space-between;font-weight:700;font-size:17px}
 .big{text-align:center;padding:30px 10px}.cancel{background:var(--rosebg);color:var(--rose);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 </style></head><body>
@@ -32,13 +33,13 @@ else{
   const db=getFirestore(initializeApp(window.FIREBASE_CONFIG));
   onSnapshot(doc(db,'public',t),s=>{
     if(!s.exists())return none('找不到這筆訂單');
-    const d=s.data(),ST=['已確認','已付款','已出貨'],si=ST.indexOf(d.st);
+    const d=s.data(),ST=['已確認','已付款','已出貨'],SL={'已付款':'已下單'},si=ST.indexOf(d.st);
     if(d.t){document.getElementById('t').textContent=d.t;document.title=d.t+'・訂單進度'}
     const lab=l=>l.s==='x'?'取消':l.g>=l.q?'已買到':l.s==='fail'?'沒買到':l.s==='part'?`買到 ${l.g}/${l.q}`:l.s==='tbd'?(l.g?`已先買 ${l.g}・待確認`:'待確認'):l.g?`已買 ${l.g}/${l.q}`:'等待採購';
     const cls=l=>l.g>=l.q?'got':(l.s==='fail'||l.s==='part')?'fail':'';
     const got=d.lines.reduce((a,l)=>a+l.g,0),all=d.lines.reduce((a,l)=>a+l.q,0);
-    M.innerHTML=`<div class="card"><div class="who">@${esc(d.c)}</div><div class="muted">訂單狀態：<b style="color:var(--ink)">${esc(d.st)}</b></div>
-      ${d.st==='取消'?'<div class="cancel">這筆訂單已取消</div>':`<div class="steps">${['下單','已確認','已付款','已出貨'].map((x,i)=>`<div class="${i<=si+1?'on':''}"><i></i>${x}</div>`).join('')}</div>`}</div>
+    M.innerHTML=(d.nt?`<div class="card notice"><b>📢 公告</b><p>${esc(d.nt).replace(/\n/g,'<br>')}</p></div>`:'')+`<div class="card"><div class="who">@${esc(d.c)}</div><div class="muted">訂單狀態：<b style="color:var(--ink)">${esc(SL[d.st]||d.st)}</b></div>
+      ${d.st==='取消'?'<div class="cancel">這筆訂單已取消</div>':`<div class="steps">${['接單','已確認','已下單','已出貨'].map((x,i)=>`<div class="${i<=si+1?'on':''}"><i></i>${x}</div>`).join('')}</div>`}</div>
       <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b>商品</b><span class="muted">已買到 ${got} / ${all}</span></div>
       <ul>${d.lines.map(l=>`<li><span>${esc(l.n)}${l.v?' '+esc(l.v):''}${l.q>1?' ×'+l.q:''}</span><span class="tag ${cls(l)}">${lab(l)}</span></li>`).join('')||'<li class="muted">還沒有商品</li>'}</ul></div>
       <div class="card amt"><span>金額</span><span>${esc(d.amt)}</span></div>

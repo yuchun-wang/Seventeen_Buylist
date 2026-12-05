@@ -142,7 +142,7 @@ const ST=['待報價','已報價','已確認','已付款','已出貨','取消'];
 const FIRM=new Set(['已確認','已付款','已出貨']);
 const CH=['Threads','IG','IG小帳','賣貨便','KOCA','其他'];
 const V=$('#view');
-let db=null,products=[],orders=[],cfg={rate:4.3,payInfo:'',title:''};
+let db=null,products=[],orders=[],cfg={rate:4.3,payInfo:'',title:'',notice:'下一次採購是 12/10，商品預計 12 月底運回台灣。之後會提供 7-11 賣貨便連結給大家下單（貨到付款）。'};
 let oShown=[],got={p:false,o:false},view='',fst='all',fbuy='',q='',draft=null,mOrder=null,delArm=false;
 const pend={},timers={},chains={};
 
@@ -319,7 +319,7 @@ function oList(){
   const list=orders.filter(o=>(fst==='all'?o.status!=='取消':o.status===fst)&&(!fbuy||bstate(o,A)===fbuy)&&(!nq||norm([o.customer,o.note,(o.items||[]).map(label).join(' ')].join(' ')).includes(nq))).sort((a,b)=>(b.seq||0)-(a.seq||0));
   $('#olist').innerHTML=list.map(o=>{const I=info(o,A),si=ST.indexOf(o.status);
     const amt=o.personal?'自用・另外結算':I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due);
-    return `<article class="slip s${si}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.channel||'')}${o.packed?' · 已包好':''}</div></div><select data-st="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><ul class="lines">${I.lines.map(l=>`<li class="${l.r.s}"><span>${esc(label(l.it))}</span><em>${badge(l.r)}</em></li>`).join('')||'<li>還沒選商品</li>'}</ul>${o.note?`<p class="note">${esc(o.note)}</p>`:''}<div class="foot"><span class="amt">${amt}</span><div>${o.pub&&!o.personal?`<button data-trk="${esc(o.pub)}">追蹤連結</button>`:''}<button data-msg="${esc(o.id)}">複製訊息</button><button data-edit="${esc(o.id)}">編輯</button></div></div></article>`}).join('')||`<p class="empty">${orders.length?'沒有符合的訂單':'還沒有訂單'}</p>`;
+    return `<article class="slip s${si}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.channel||'')}${o.packed?' · 已包好':''}</div></div><select data-st="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><ul class="lines">${I.lines.map(l=>`<li class="${l.r.s}"><span>${esc(label(l.it))}</span><em>${badge(l.r)}</em></li>`).join('')||'<li>還沒選商品</li>'}</ul>${o.note?`<p class="note">${esc(o.note)}</p>`:''}<div class="foot"><span class="amt">${amt}</span><div>${o.pub&&!o.personal?`<button data-trk="${esc(o.pub)}">追蹤訊息</button>`:''}<button data-msg="${esc(o.id)}">複製訊息</button><button data-edit="${esc(o.id)}">編輯</button></div></div></article>`}).join('')||`<p class="empty">${orders.length?'沒有符合的訂單':'還沒有訂單'}</p>`;
   oShown=list;
 }
 
@@ -377,7 +377,7 @@ function vSetup(){
   for(const k in A.left){const n=A.left[k];if(n>0)stockH+=n*((prod(k.split('|')[0])||{}).hkd||0)}
   const cost=spendH*(cfg.rate||4.3);
   V.innerHTML=`<h2>這一檔收益</h2><div class="spend"><span>應收 <b>${money(rev)}</b></span><span>成本 <b>${money(cost)}</b> <span class="muted">HK$${spendH.toLocaleString()}</span></span><span>毛利 <b>${money(rev-cost)}</b></span></div><p class="muted">只算已經分給客人的商品：應收＝台幣售價×分到的數量，成本＝港幣進價×匯率×分到的數量。自用和庫存都不算在內。${stockH?`目前庫存成本 HK$${stockH.toLocaleString()}（約 ${money(stockH*(cfg.rate||4.3))}），賣掉後才會算進來。`:''}</p>
-  <h2>檔期設定</h2><div class="set form"><label for="ct">檔期名稱</label><input id="ct" value="${esc(cfg.title)}"><label for="cr">港幣匯率（成本 = HKD × 匯率）</label><input id="cr" inputmode="decimal" value="${esc(cfg.rate)}"><label for="cp">匯款資訊（對帳訊息最後會附上）</label><textarea id="cp" rows="3" placeholder="例如：國泰 013 帳號…／收到請回傳末五碼">${esc(cfg.payInfo)}</textarea><div class="row" style="margin-bottom:0"><button class="pri" id="csave">儲存設定</button></div></div>
+  <h2>檔期設定</h2><div class="set form"><label for="ct">檔期名稱</label><input id="ct" value="${esc(cfg.title)}"><label for="cr">港幣匯率（成本 = HKD × 匯率）</label><input id="cr" inputmode="decimal" value="${esc(cfg.rate)}"><label for="cp">匯款資訊（對帳訊息最後會附上）</label><textarea id="cp" rows="3" placeholder="例如：國泰 013 帳號…／收到請回傳末五碼">${esc(cfg.payInfo)}</textarea><label for="cn">客人追蹤頁的公告</label><textarea id="cn" rows="3">${esc(cfg.notice||'')}</textarea><div class="row" style="margin-bottom:0"><button class="pri" id="csave">儲存設定</button></div></div>
   <h2>商品</h2><p class="muted">用 ↑ ↓ 調整順序，採購頁和新增訂單頁都會照這個順序排。</p>${sortedP().map(p=>pForm(p)).join('')}<div class="row"><button id="padd">＋ 新增商品</button></div><h2>搬家</h2><div class="set"><p class="muted">把全部商品、訂單和設定匯出成一段文字，貼到新網站的「匯入資料」就能搬過去。</p><div class="row" style="margin-top:0"><button id="exportall">匯出全部資料</button></div><label for="impt" style="display:block;font-size:14px;color:var(--mute);margin:12px 0 4px">匯入資料（把舊網站匯出的文字貼在這裡）</label><textarea id="impt" rows="3" placeholder="貼上匯出的文字"></textarea><div class="row" style="margin-bottom:0"><button class="pri" id="importall">匯入</button></div></div><div style="height:30px"></div>`;
 }
 const pForm=p=>`<div class="set form" data-pf="${esc(p.id)}"><div class="three"><div><label>商品名稱</label><input name="name" value="${esc(p.name)}"></div><div><label>港幣進價</label><input name="hkd" inputmode="decimal" value="${esc(p.hkd??'')}"></div><div><label>台幣售價</label><input name="twd" inputmode="decimal" value="${esc(p.twd??'')}"></div></div><label>款式／成員（用空白分開，不分款就留空）</label><input name="variants" value="${esc((p.variants||[]).join(' '))}"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="maybe" style="width:22px;min-height:22px"${p.maybe?' checked':''}> 還在報價：這個商品的訂單全部算「可能」，先不分配</label><div class="row" style="margin-bottom:0"><button class="pri" data-psave="${esc(p.id)}">儲存</button><button data-pmove="${esc(p.id)}" data-dir="-1" aria-label="往上移">↑ 上移</button><button data-pmove="${esc(p.id)}" data-dir="1" aria-label="往下移">↓ 下移</button><button class="danger" data-pdel="${esc(p.id)}">刪除商品</button></div></div>`;
@@ -420,7 +420,9 @@ document.addEventListener('click',async e=>{
   if(ds.fb!=null){fbuy=fbuy===ds.fb?'':ds.fb;return oList()}
   if(b.id==='namecopy'){const A=alloc();copyText(oShown.map(o=>{const I=info(o,A);const got=I.lines.filter(l=>l.r.g>0).map(l=>label({...l.it,q:Math.min(l.r.g,l.r.n)})),miss=I.lines.filter(l=>l.r.s!=='x'&&l.r.g<l.r.n).map(l=>label({...l.it,q:l.r.n-l.r.g}));
     return '@'+o.customer+(fbuy==='part'?`\n  買到：${got.join('、')}\n  還沒：${miss.join('、')}`:`：${got.join('、')}`)}).join('\n'));return}
-  if(ds.trk){const u=new URL('../track/?t='+ds.trk,location.href).href;try{await navigator.clipboard.writeText(u);toast('追蹤連結已複製，可以傳給客人')}catch(er){mOrder=null;$('#mt').textContent='追蹤連結';$('#mk').innerHTML='';$('#mtext').value=u;($('#trv')&&$('#trv').remove(),$('#modal').hidden=false)}return}
+  if(ds.trk){const u=new URL('../track/?t='+ds.trk,location.href).href,o=orders.find(x=>x.pub===ds.trk),st=o?bstate(o,alloc()):'';
+    const txt=(st==='full'?'你訂的商品都買到了！':st==='part'?'今天有買到一部分，之後會再去買。':st==='none'?'不好意思，今天買不完，之後會再去買。':'')+'\n可以用這個連結追蹤進度：\n'+u;
+    mOrder=null;$('#mt').textContent='追蹤訊息（可以先改再複製）';$('#mk').innerHTML='';$('#mtext').value=txt;($('#trv')&&$('#trv').remove(),$('#modal').hidden=false);return}
   if(ds.msg)return openMsg(orders.find(o=>o.id===ds.msg));
   if(ds.mk){$('#mtext').value=msg(mOrder,ds.mk);for(const c of document.querySelectorAll('#mk .chip'))c.classList.toggle('on',c===b);return}
   if(b.id==='mcopy')return copyText($('#mtext').value);
@@ -433,7 +435,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='fcancel'){draft=null;location.hash='orders';return}
   if(b.id==='fdel'){if(!delArm){delArm=true;b.textContent='再按一次確定刪除';return}try{await db.doc('orders/'+draft.id).delete();draft=null;toast('已刪除');location.hash='orders'}catch(er){fail(er)}return}
   if(ds.ship){try{await db.doc('orders/'+ds.ship).update({status:'已出貨'});toast('已標記出貨')}catch(er){fail(er)}return}
-  if(b.id==='csave'){const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,payInfo:$('#cp').value});toast('設定已儲存');render()}catch(er){fail(er)}return}
+  if(b.id==='csave'){const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,payInfo:$('#cp').value,notice:$('#cn').value.trim()});toast('設定已儲存');render()}catch(er){fail(er)}return}
   if(ds.psave){await saveP(ds.psave);return vSetup()}
   if(ds.pmove){
     const list=sortedP(),i=list.findIndex(p=>p.id===ds.pmove),j=i+(+ds.dir);
@@ -481,7 +483,7 @@ const fdb={
 let unsubs=[],legacyDone=false,pubs={},pubGot=false,pubTimer=null;
 const rid=()=>{const a=crypto.getRandomValues(new Uint8Array(18));return [...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
 function pubPayload(o,A){const I=info(o,A);
-  return{t:cfg.title||'',c:o.customer||'',st:o.status||'',oid:o.id,
+  return{t:cfg.title||'',nt:cfg.notice||'',c:o.customer||'',st:o.status||'',oid:o.id,
     lines:I.lines.filter(l=>l.r.s!=='x').map(l=>({n:(prod(l.it.p)||{}).name||'?',v:vname(l.it.v)||'',q:l.r.n,g:Math.min(l.r.g,l.r.n),s:l.r.s})),
     amt:I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due)}}
 function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(async()=>{
