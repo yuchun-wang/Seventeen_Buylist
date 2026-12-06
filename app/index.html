@@ -163,7 +163,9 @@ function alloc(){
   const res={},need={},left={},later=[];
   for(const p of products)for(const v of new Set([...Object.keys(p.bought||{}),...Object.keys(pend[p.id]||{})]))left[p.id+'|'+v]=bought(p,v);
   const take=(k,n)=>{const have=left[k]||0,g=Math.min(have,n);left[k]=have-g;return g};
-  for(const o of [...orders].sort((a,b)=>(a.seq??0)-(b.seq??0)))(o.items||[]).forEach((it,i)=>{
+  // 加購的品項可帶自己的 seq（排在加購當下的順位），其餘照訂單順位
+  const L=[];for(const o of orders)(o.items||[]).forEach((it,i)=>L.push([o,it,i,it.seq??o.seq??0]));L.sort((x,y)=>x[3]-y[3]);
+  for(const [o,it,i] of L)(()=>{
     const v=it.v||'_',k=it.p+'|'+v,n=it.q||1,key=o.id+'|'+i;
     const nd=((need[it.p]??={})[v]??={f:0,m:0});
     if(o.status==='取消'){res[key]={s:'x',g:0,n};return}
@@ -172,7 +174,7 @@ function alloc(){
     nd.f+=n;if(o.personal)nd.p=(nd.p||0)+n;const g=take(k,n);
     const done=prod(it.p)?.done;
     res[key]={g,n,s:g>=n?'got':done?(g?'part':'fail'):'wait'};
-  });
+  })();
   for(const [k,n,key] of later)res[key]={g:take(k,n),n,s:'tbd'};
   return{res,need,left};
 }
@@ -357,7 +359,7 @@ async function save(){
   const d=draft;d.customer=d.customer.trim().replace(/^@/,'');
   if(!d.customer)return toast('請填客人帳號');
   if(saving)return;const isNew=!d.id;if(!d.newId)d.newId=db.collection('orders').doc().id;const id=d.id||d.newId;
-  const body={customer:d.customer,channel:d.channel,status:d.status,note:d.note.trim(),items:d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1})),seq:d.seq??Math.max(0,...orders.map(o=>o.seq||0))+1,createdAt:d.createdAt||Date.now(),packed:!!d.packed,personal:!!d.personal};
+  const body={customer:d.customer,channel:d.channel,status:d.status,note:d.note.trim(),items:d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})),seq:d.seq??Math.max(0,...orders.map(o=>o.seq||0))+1,createdAt:d.createdAt||Date.now(),packed:!!d.packed,personal:!!d.personal};
   saving=true;setTimeout(()=>saving=false,1500);
   db.doc('orders/'+id).set(body).catch(fail);
   draft=null;toast(isNew?'已新增':'已儲存');location.hash='orders';
