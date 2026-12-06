@@ -38,7 +38,7 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 </style>
 <header><svg class="snow" viewBox="0 0 320 110" aria-hidden="true"><defs><g id="fl" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M0-12V12M-10.4-6 10.4 6M-10.4 6 10.4-6"/><path d="M-4-9 0-5 4-9M-4 9 0 5 4 9" fill="none"/></g></defs><use href="#fl" x="60" y="30"/><use href="#fl" x="150" y="70" transform="scale(1)"/><use href="#fl" x="250" y="28"/><use href="#fl" x="290" y="82"/><use href="#fl" x="205" y="52"/><circle cx="100" cy="80" r="3" fill="#fff"/><circle cx="120" cy="18" r="2" fill="#fff"/><circle cx="270" cy="55" r="2.5" fill="#fff"/></svg>
 <div class="wrap"><h1 id="ttl">代購訂單</h1><p>進貨看「採購」，接單看「訂單」，兩個人同時開也會即時同步<span id="who"></span></p></div></header>
-<nav id="nav"><a href="#buy" data-v="buy">採購</a><a href="#orders" data-v="orders">訂單</a><a href="#new" data-v="new">＋新增</a><a href="#pack" data-v="pack">包貨</a><a href="#setup" data-v="setup">設定</a></nav>
+<nav id="nav"><a href="#buy" data-v="buy">採購</a><a href="#orders" data-v="orders">訂單</a><a href="#req" data-v="req">申請</a><a href="#new" data-v="new">＋新增</a><a href="#pack" data-v="pack">包貨</a><a href="#setup" data-v="setup">設定</a></nav>
 
 <style>
 .lede{color:var(--mute);font-size:14px;margin:14px 0 4px}
@@ -84,6 +84,8 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{min-height:38px;border-radius:99px;padding:0 12px;font-size:14px;white-space:nowrap}
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.code{font-family:ui-monospace,monospace;background:var(--rosebg);color:var(--rose);border-radius:6px;padding:1px 6px;font-weight:700}
+.warn{background:var(--warnbg,#fff1d6);color:var(--warn,#8a5200);border-radius:8px;padding:6px 10px;font-size:14px}
 .slip{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
 .slip.s0,.slip.s1{border-left-color:var(--warn)}.slip.s2{border-left-color:var(--rose)}.slip.s3{border-left-color:#5b74b8}.slip.s4{border-left-color:var(--ok)}.slip.s5{opacity:.55}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
@@ -143,7 +145,7 @@ const FIRM=new Set(['已確認','已付款','已出貨']);
 const CH=['Threads','IG','IG小帳','賣貨便','KOCA','其他'];
 const V=$('#view');
 let db=null,products=[],orders=[],cfg={rate:4.3,payInfo:'',title:'',notice:'下一次採購是 12/10，商品預計 12 月底運回台灣。之後會提供 7-11 賣貨便連結給大家下單（貨到付款）。'};
-let oShown=[],got={p:false,o:false},view='',fst='all',fbuy='',q='',draft=null,mOrder=null,delArm=false,saving=false;
+let reqs=[],reqArm='',oShown=[],got={p:false,o:false},view='',fst='all',fbuy='',q='',draft=null,mOrder=null,delArm=false,saving=false;
 const pend={},timers={},chains={};
 
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)};
@@ -378,6 +380,42 @@ async function save(){
   if(isNew)setTimeout(()=>openMsg({id,...body},'confirm'),60);
 }
 
+/* ---------- 客人申請（網站下單） ---------- */
+const reqItems=r=>(r.items||[]).map(it=>({p:String(it.p||''),v:String(it.v||'_'),q:Math.max(1,Math.min(20,parseInt(it.q,10)||1))})).filter(it=>prod(it.p));
+const tms=t=>t&&t.toDate?t.toDate():t&&t.seconds?new Date(t.seconds*1000):new Date(typeof t==='number'?t:Date.now());
+function vReq(){
+  const P=reqs.filter(r=>r.status==='pending').sort((a,b)=>tms(a.createdAt)-tms(b.createdAt));
+  const D=reqs.filter(r=>r.status!=='pending').sort((a,b)=>tms(b.doneAt||b.createdAt)-tms(a.doneAt||a.createdAt)).slice(0,30);
+  const card=r=>{const its=reqItems(r),tot=its.reduce((a,it)=>a+(it.q*((prod(it.p)||{}).twd||0)),0);
+    const ex=orders.filter(o=>o.customer.toLowerCase()===String(r.handle).toLowerCase()&&o.status!=='取消'&&!o.personal);
+    const dup=P.filter(x=>x!==r&&String(x.handle).toLowerCase()===String(r.handle).toLowerCase()).length;
+    return `<article class="slip"><div class="top"><div><b class="cust">@${esc(r.handle)}</b> <span class="code">#${esc(r.code)}</span><div class="muted">${tms(r.createdAt).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} 送出</div></div><b>${money(tot)}</b></div>
+      <ul class="lines">${its.map(it=>`<li><span>${esc(label(it))}</span></li>`).join('')||'<li class="muted">（沒有可用的商品）</li>'}</ul>
+      ${r.note?`<p class="muted">備註：${esc(r.note)}</p>`:''}
+      ${ex.length?`<p class="warn">這位客人已經有訂單 #${ex.map(o=>o.seq).join('、#')}，可以併入同一張單。</p>`:''}${dup?`<p class="warn">同一個帳號還有 ${dup} 筆待確認的申請。</p>`:''}
+      ${r.status==='pending'?`<p class="muted">確認前先看客人有沒有私訊代碼 <b>#${esc(r.code)}</b>。</p><div class="row" style="margin:8px 0 0">${ex.length===1?`<button class="pri" data-rmerge="${esc(r.id)}">${reqArm==='m'+r.id?'確定併入？':'併入 #'+ex[0].seq}</button><button data-rok="${esc(r.id)}">${reqArm==='o'+r.id?'確定另開？':'另開新單'}</button>`:`<button class="pri" data-rok="${esc(r.id)}">${reqArm==='o'+r.id?'確定成立？':'確認成立訂單'}</button>`}<button data-rno="${esc(r.id)}">${reqArm==='n'+r.id?'確定婉拒？':'婉拒'}</button></div>`
+        :`<p class="muted">${({confirmed:'✓ 已成立訂單',merged:'✓ 已併入既有訂單',rejected:'已婉拒'})[r.status]||esc(r.status)}</p>`}</article>`};
+  V.innerHTML=`<h2>待確認 <span class="muted">${P.length} 筆</span></h2>
+    <p class="lede">客人在下單頁送出後會出現在這裡。請先確認客人有私訊對應的代碼，再按確認，按了才會變成正式訂單並開始排採購順位。</p>
+    ${P.map(card).join('')||'<p class="empty">目前沒有待確認的申請</p>'}
+    ${D.length?`<details><summary>最近處理過的 ${D.length} 筆</summary>${D.map(card).join('')}</details>`:''}`;
+}
+async function reqAct(kind,id,btn){
+  const r=reqs.find(x=>x.id===id);if(!r||r.status!=='pending')return;
+  if(reqArm!==kind+id){reqArm=kind+id;return vReq()}reqArm='';
+  const its=reqItems(r);
+  if(kind==='n'){db.doc('requests/'+id).update({status:'rejected',doneAt:Date.now()}).catch(fail);return toast('已婉拒')}
+  if(!its.length)return toast('這筆申請沒有可用的商品');
+  if(kind==='m'){const ex=orders.filter(o=>o.customer.toLowerCase()===String(r.handle).toLowerCase()&&o.status!=='取消'&&!o.personal);if(ex.length!==1)return toast('找不到唯一的既有訂單');const o=ex[0];
+    const ns=nextSeq();const note=[o.note,'網站加購 #'+r.code].filter(Boolean).join(' ');
+    db.ops([['update','orders/'+o.id,{items:[...(o.items||[]),...its.map(it=>({...it,seq:ns}))],note}],['update','requests/'+id,{status:'merged',orderId:o.id,pub:o.pub||'',doneAt:Date.now()}]]).catch(fail);
+    return toast('已併入 @'+o.customer+' 的訂單')}
+  const oid=db.collection('orders').doc().id,pub=rid();
+  db.ops([['set','orders/'+oid,{customer:String(r.handle),channel:'網站下單',status:'已確認',note:[r.note,'代碼 #'+r.code].filter(Boolean).join(' '),items:its,seq:nextSeq(),createdAt:Date.now(),packed:false,personal:false,pub}],
+    ['update','requests/'+id,{status:'confirmed',orderId:oid,pub,doneAt:Date.now()}]]).catch(fail);
+  toast('已成立訂單 @'+r.handle);
+}
+
 /* ---------- 包貨 ---------- */
 function vPack(){
   const A=alloc();const ready=[],waiting=[];
@@ -393,7 +431,13 @@ function vSetup(){
   for(const k in A.left){const n=A.left[k];if(n>0)stockH+=n*((prod(k.split('|')[0])||{}).hkd||0)}
   const cost=spendH*(cfg.rate||4.3);
   V.innerHTML=`<h2>這一檔收益</h2><div class="spend"><span>應收 <b>${money(rev)}</b></span><span>成本 <b>${money(cost)}</b> <span class="muted">HK$${spendH.toLocaleString()}</span></span><span>毛利 <b>${money(rev-cost)}</b></span></div><p class="muted">只算已經分給客人的商品：應收＝台幣售價×分到的數量，成本＝港幣進價×匯率×分到的數量。自用和庫存都不算在內。${stockH?`目前庫存成本 HK$${stockH.toLocaleString()}（約 ${money(stockH*(cfg.rate||4.3))}），賣掉後才會算進來。`:''}</p>
-  <h2>檔期設定</h2><div class="set form"><label for="ct">檔期名稱</label><input id="ct" value="${esc(cfg.title)}"><label for="cr">港幣匯率（成本 = HKD × 匯率）</label><input id="cr" inputmode="decimal" value="${esc(cfg.rate)}"><label for="cp">匯款資訊（對帳訊息最後會附上）</label><textarea id="cp" rows="3" placeholder="例如：國泰 013 帳號…／收到請回傳末五碼">${esc(cfg.payInfo)}</textarea><label for="cn">客人追蹤頁的公告</label><textarea id="cn" rows="3">${esc(cfg.notice||'')}</textarea><div class="row" style="margin-bottom:0"><button class="pri" id="csave">儲存設定</button></div></div>
+  <h2>檔期設定</h2><div class="set form"><label for="ct">檔期名稱</label><input id="ct" value="${esc(cfg.title)}"><label for="cr">港幣匯率（成本 = HKD × 匯率）</label><input id="cr" inputmode="decimal" value="${esc(cfg.rate)}"><label for="cp">匯款資訊（對帳訊息最後會附上）</label><textarea id="cp" rows="3" placeholder="例如：國泰 013 帳號…／收到請回傳末五碼">${esc(cfg.payInfo)}</textarea><label for="cn">客人追蹤頁的公告</label><textarea id="cn" rows="3">${esc(cfg.notice||'')}</textarea>
+  <h3 style="margin:18px 0 4px">網站下單</h3>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="co" style="width:22px;min-height:22px"${cfg.orderOpen?' checked':''}> 開放客人在網站下單</label>
+  <p class="muted" style="margin:4px 0">下單網址：<a href="/order/" target="_blank">${esc(location.origin)}/order/</a>　沒勾的話，客人打開只會看到「目前沒有開放下單」。</p>
+  <label for="cd">客人要私訊代碼的 Threads 帳號</label><input id="cd" value="${esc(cfg.dmHandle||'ruby.wang___')}">
+  <label for="cl">每款最多可以訂幾個（0 = 不限）</label><input id="cl" inputmode="numeric" value="${esc(cfg.orderLimit??0)}">
+  <label for="cg">下單頁說明</label><textarea id="cg" rows="3">${esc(cfg.orderNotice||'')}</textarea><div class="row" style="margin-bottom:0"><button class="pri" id="csave">儲存設定</button></div></div>
   <h2>商品</h2><p class="muted">用 ↑ ↓ 調整順序，採購頁和新增訂單頁都會照這個順序排。</p>${sortedP().map(p=>pForm(p)).join('')}<div class="row"><button id="padd">＋ 新增商品</button></div><h2>搬家</h2><div class="set"><p class="muted">把全部商品、訂單和設定匯出成一段文字，貼到新網站的「匯入資料」就能搬過去。</p><div class="row" style="margin-top:0"><button id="exportall">匯出全部資料</button></div><label for="impt" style="display:block;font-size:14px;color:var(--mute);margin:12px 0 4px">匯入資料（把舊網站匯出的文字貼在這裡）</label><textarea id="impt" rows="3" placeholder="貼上匯出的文字"></textarea><div class="row" style="margin-bottom:0"><button class="pri" id="importall">匯入</button></div></div><div style="height:30px"></div>`;
 }
 const pForm=p=>`<div class="set form" data-pf="${esc(p.id)}"><div class="three"><div><label>商品名稱</label><input name="name" value="${esc(p.name)}"></div><div><label>港幣進價</label><input name="hkd" inputmode="decimal" value="${esc(p.hkd??'')}"></div><div><label>台幣售價</label><input name="twd" inputmode="decimal" value="${esc(p.twd??'')}"></div></div><label>款式／成員（用空白分開，不分款就留空）</label><input name="variants" value="${esc((p.variants||[]).join(' '))}"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="maybe" style="width:22px;min-height:22px"${p.maybe?' checked':''}> 還在報價：這個商品的訂單全部算「可能」，先不分配</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="off" style="width:22px;min-height:22px"${p.off?' checked':''}> 拿掉這個商品：採購頁、新增訂單、金額和客人頁都不顯示（之後可以再打勾取消）</label><div class="row" style="margin-bottom:0"><button class="pri" data-psave="${esc(p.id)}">儲存</button><button data-pmove="${esc(p.id)}" data-dir="-1" aria-label="往上移">↑ 上移</button><button data-pmove="${esc(p.id)}" data-dir="1" aria-label="往下移">↓ 下移</button><button class="danger" data-pdel="${esc(p.id)}">刪除商品</button></div></div>`;
@@ -410,9 +454,10 @@ function render(){
   const tq=orders.filter(o=>o.status==='待報價').length;
   $('#nav a[data-v=orders]').innerHTML='訂單'+(tq?`<span class="n">${tq} 待報價</span>`:'');
   $('#ttl').textContent=cfg.title||'代購訂單';
-  ({buy:vBuy,orders:vOrders,new:vNew,pack:vPack,setup:vSetup})[view]();
+  const pq=reqs.filter(r=>r.status==='pending').length;$('#nav a[data-v=req]').innerHTML='申請'+(pq?`<span class="n">${pq}</span>`:'');
+  ({buy:vBuy,orders:vOrders,req:vReq,new:vNew,pack:vPack,setup:vSetup})[view]();
 }
-function go(){const h=location.hash.slice(1);view=['buy','orders','new','pack','setup'].includes(h)?h:'orders';if(view!=='new')draft=null;if(db)render()}
+function go(){const h=location.hash.slice(1);view=['buy','orders','req','new','pack','setup'].includes(h)?h:'orders';if(view!=='new')draft=null;if(db)render()}
 const APP_VER='__VER__';
 // 有新版就自動更新（沒有未存的改動、也沒在輸入時），避免舊版分頁一直開著
 setInterval(async()=>{try{const v=(await (await fetch('/app/version.txt',{cache:'no-store'})).text()).trim();if(v&&v!==APP_VER&&APP_VER!=='__VER__'){const busy=pendN>0||draft||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(!busy)location.reload();else $('#stat').textContent='⚠️ 網站有新版本，存好後請重新整理頁面'}}catch(e){}},300000);
@@ -457,6 +502,7 @@ document.addEventListener('click',async e=>{
   if(ds.tundo)return tripUndo(ds.tundo,b);
   if(ds.done){const p=prod(ds.done);try{await db.doc('products/'+p.id).update({done:!p.done})}catch(er){fail(er)}return}
   if(ds.f){fst=ds.f;return oList()}
+  if(ds.rok)return reqAct('o',ds.rok,b);if(ds.rmerge)return reqAct('m',ds.rmerge,b);if(ds.rno)return reqAct('n',ds.rno,b);
   if(ds.fb!=null){fbuy=fbuy===ds.fb?'':ds.fb;return oList()}
   if(b.id==='namecopy'){const A=alloc();copyText(oShown.map(o=>{const I=info(o,A);const got=I.lines.filter(l=>l.r.g>0).map(l=>label({...l.it,q:Math.min(l.r.g,l.r.n)})),miss=I.lines.filter(l=>l.r.s!=='x'&&l.r.g<l.r.n).map(l=>label({...l.it,q:l.r.n-l.r.g}));
     return '@'+o.customer+(fbuy==='part'?`\n  買到：${got.join('、')}\n  還沒：${miss.join('、')}`:`：${got.join('、')}`)}).join('\n'));return}
@@ -475,7 +521,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='fcancel'){draft=null;location.hash='orders';return}
   if(b.id==='fdel'){if(!delArm){delArm=true;b.textContent='再按一次確定刪除';return}const did=draft.id;delArm=false;db.doc('orders/'+did).delete().catch(fail);draft=null;toast('已刪除');location.hash='orders';return}
   if(ds.ship){try{await db.doc('orders/'+ds.ship).update({status:'已出貨'});toast('已標記出貨')}catch(er){fail(er)}return}
-  if(b.id==='csave'){const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,payInfo:$('#cp').value,notice:$('#cn').value.trim()});toast('設定已儲存');render()}catch(er){fail(er)}return}
+  if(b.id==='csave'){const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,payInfo:$('#cp').value,notice:$('#cn').value.trim(),orderOpen:$('#co').checked,dmHandle:$('#cd').value.trim().replace(/^@/,''),orderLimit:Math.max(0,parseInt($('#cl').value,10)||0),orderNotice:$('#cg').value.trim()});toast('設定已儲存');render()}catch(er){fail(er)}return}
   if(ds.psave){await saveP(ds.psave);return vSetup()}
   if(ds.pmove){
     const list=sortedP(),i=list.findIndex(p=>p.id===ds.pmove),j=i+(+ds.dir);
@@ -539,6 +585,9 @@ function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(async()=>{
   const byOid={};for(const t in pubs)if(pubs[t]&&pubs[t].oid)byOid[pubs[t].oid]=t;const oids=new Set(orders.map(o=>o.id));
   for(const o of orders){if(o.personal)continue;let t=o.pub;if(!t){t=byOid[o.id]||rid();ops.push(['update','orders/'+o.id,{pub:t}])}live.add(t);
     const d=pubPayload(o,A),old=pubs[t];if(!old||stab(old)!==stab(d))ops.push(['set','public/'+t,{...d,up:Date.now()}])}
+  const cat={v:2,kind:'catalog',open:!!cfg.orderOpen,title:cfg.title||'',notice:cfg.orderNotice||'',dm:cfg.dmHandle||'',limit:Number(cfg.orderLimit)||0,
+    products:sortedP().filter(p=>!p.off&&!p.done&&p.twd>0).map(p=>({id:p.id,name:p.name,twd:p.twd,variants:(p.variants||[]).length?p.variants:['_']}))};
+  live.add('catalog');if(!pubs.catalog||stab(pubs.catalog)!==stab(cat))ops.push(['set','public/catalog',{...cat,up:Date.now()}]);
   for(const t in pubs){if(live.has(t))continue;const ow=pubs[t]&&orders.find(o=>o.id===pubs[t].oid);if(ow&&!ow.personal&&!ow.pub)continue;ops.push(['delete','public/'+t])}
   try{for(let i=0;i<ops.length;i+=400)await db.ops(ops.slice(i,i+400))}catch(er){console.warn('public sync',er)}
 },2500)}
@@ -566,6 +615,7 @@ onAuthStateChanged(auth,user=>{
         db.ops([['set','trips/'+db.collection('trips').doc().id,{at:Date.now(),by:user.email,items,note:'舊版已入帳'}],['set','config/trip',{items:{},staged:true,startedAt:Date.now()}]]).catch(fail);trip={items:{},staged:true}}
       onData()},err),
     db.collection('public').onSnapshot(s=>{pubs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));pubGot=true;syncPub()},e=>console.warn('public',e)),
+    db.collection('requests').onSnapshot(s=>{reqs=s.docs.map(d=>({id:d.id,...d.data()}));onData()},e=>console.warn('requests',e)),
     db.collection('trips').onSnapshot(s=>{trips=s.docs.map(d=>({id:d.id,...d.data()}));onData()},err)];
 });
 }

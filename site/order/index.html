@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>代購下單</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbfe,#14162a);--card:light-dark(#fff,#1e2140);--ink:light-dark(#1b1f3b,#eceefa);--mute:light-dark(#5d6385,#a3a8c8);--line:light-dark(#e1e4f0,#30355c);--band:light-dark(#3f53a0,#232a55);--rose:light-dark(#c9466b,#f08aa6);--rosebg:light-dark(#fde8ee,#3a2238);--ok:light-dark(#1f7a4d,#7fdcae);--okbg:light-dark(#e3f5ec,#173a2b);--warn:light-dark(#8a5200,#f2c26b);--warnbg:light-dark(#fff1d6,#3b2f16)}
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{background:var(--band);color:#fff;padding:22px 18px 26px}header h1{margin:0;font-size:22px}header p{margin:2px 0 0;opacity:.85;font-size:14px}
+main{max-width:560px;margin:-14px auto 120px;padding:0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.muted{color:var(--mute);font-size:14px}.notice{background:var(--rosebg);border-color:var(--rose)}.notice p{margin:4px 0 0;white-space:pre-line}
+h2{font-size:17px;margin:0 0 2px}.price{color:var(--mute);font-size:14px;font-weight:400}
+.vrow{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.vrow:first-of-type{border-top:0}
+.vrow.on b{color:var(--rose)}
+.step{display:flex;align-items:center;gap:6px}.step button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px}
+.step span{min-width:24px;text-align:center;font-weight:700;font-size:18px}
+button{font:inherit;cursor:pointer}
+.pri{background:var(--rose);border:0;color:#fff;font-weight:700;border-radius:14px;min-height:48px;padding:0 18px;font-size:16px}
+.pri:disabled{opacity:.5}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.bar .in{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.chk{display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:15px}.chk input{width:22px;height:22px;flex:none;margin-top:2px}
+.err{color:var(--rose);font-size:14px;margin:6px 0 0}
+.code{font-family:ui-monospace,monospace;font-size:40px;font-weight:700;letter-spacing:.08em;color:var(--rose);text-align:center;margin:8px 0}
+.ok{background:var(--okbg);border-color:var(--ok)}.ok h2{color:var(--ok)}
+ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}
+.big{text-align:center;padding:30px 10px}a{color:var(--rose)}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:14px;min-height:44px;padding:0 14px}
+</style></head><body>
+<header><h1 id="t">代購下單</h1><p id="sub">選好商品後送出，再私訊代碼給我們就完成了</p></header>
+<main id="m"><div class="card big muted">讀取中…</div></main>
+<div class="bar" id="bar" hidden><div class="in"><div><b id="cnt">0 件</b><div class="muted" id="sum">NT$0</div></div><button class="pri" id="next">下一步</button></div></div>
+<script src="/app/config.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {initializeFirestore,doc,getDoc,onSnapshot,collection,addDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const M=document.getElementById('m'),$=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const nt=n=>'NT$'+Number(n).toLocaleString();
+let LP=false;try{LP=localStorage.getItem('fs_lp')==='1'}catch(e){}
+const db=initializeFirestore(initializeApp(window.FIREBASE_CONFIG),LP?{experimentalForceLongPolling:true}:{experimentalAutoDetectLongPolling:true});
+setTimeout(()=>{if(/讀取中/.test(M.textContent)&&!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}location.reload()}},8000);
+const mine=()=>{try{return JSON.parse(localStorage.getItem('my_reqs')||'[]')}catch(e){return []}};
+const remember=id=>{try{localStorage.setItem('my_reqs',JSON.stringify([id,...mine().filter(x=>x!==id)].slice(0,10)))}catch(e){}};
+const fail=msg=>M.innerHTML=`<div class="card big"><b>${esc(msg)}</b><p class="muted">請稍後再試，或直接私訊我們下單。</p></div>`;
+const rid=new URLSearchParams(location.search).get('r');
+let cat=null,cart={},sending=false;
+const name=(p,v)=>p.name+(v&&v!=='_'?' '+v:'');
+
+async function loadCat(){
+  try{const s=await getDoc(doc(db,'public','catalog'));if(!s.exists())return null;return s.data()}catch(e){return null}
+}
+function head(){if(cat&&cat.title){$('#t').textContent=cat.title;document.title=cat.title+'・下單'}}
+
+/* ---------- 選商品 ---------- */
+function vPick(){
+  head();$('#bar').hidden=false;
+  const lim=cat.limit||0;
+  M.innerHTML=(cat.notice?`<div class="card notice"><b>📢 下單須知</b><p>${esc(cat.notice)}</p></div>`:'')+
+    cat.products.map(p=>`<div class="card"><h2>${esc(p.name)} <span class="price">${nt(p.twd)}／個</span></h2>
+      ${p.variants.map(v=>{const k=p.id+'|'+v,n=cart[k]||0;return `<div class="vrow${n?' on':''}"><b>${v==='_'?'數量':esc(v)}</b><div class="step"><button data-d="-1" data-k="${esc(k)}" aria-label="${esc(name(p,v))} 減一">−</button><span>${n}</span><button data-d="1" data-k="${esc(k)}" aria-label="${esc(name(p,v))} 加一"${lim&&n>=lim?' disabled':''}>＋</button></div></div>`}).join('')}
+      ${lim?`<p class="muted" style="margin:6px 0 0">每款最多 ${lim} 個</p>`:''}</div>`).join('')+myList();
+  bar();
+}
+function lines(){const L=[];for(const k in cart){const n=cart[k];if(!n)continue;const [pid,v]=[k.slice(0,k.indexOf('|')),k.slice(k.indexOf('|')+1)];const p=cat.products.find(x=>x.id===pid);if(p)L.push({p,v,n})}return L}
+function bar(){const L=lines(),c=L.reduce((a,x)=>a+x.n,0),t=L.reduce((a,x)=>a+x.n*x.p.twd,0);$('#cnt').textContent=c+' 件';$('#sum').textContent='預估 '+nt(t);$('#next').disabled=!c}
+
+/* ---------- 填資料 ---------- */
+function vForm(err){
+  $('#bar').hidden=true;const L=lines(),t=L.reduce((a,x)=>a+x.n*x.p.twd,0);
+  M.innerHTML=`<div class="card"><h2>確認商品</h2><ul>${L.map(x=>`<li><span>${esc(name(x.p,x.v))} ×${x.n}</span><span>${nt(x.n*x.p.twd)}</span></li>`).join('')}</ul>
+    <p style="text-align:right;margin:8px 0 0"><b>預估 ${nt(t)}</b></p><p class="muted">最後只收買到的商品；實際能不能買到，我們會再跟你確認。</p>
+    <button class="ghost" id="back">← 修改商品</button></div>
+    <div class="card"><label for="h">你的 Threads 帳號</label><input id="h" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 abc_123" value="${esc(sessionStorage.getItem('h')||'')}">
+    <label for="n">備註（選填）</label><textarea id="n" rows="2" maxlength="200" placeholder="想說的話">${esc(sessionStorage.getItem('n')||'')}</textarea>
+    <label class="chk" style="margin-top:14px"><input type="checkbox" id="agree"> <span>我了解送出後要<b>私訊代碼</b>給 @${esc(cat.dm||'')}，確認後才算下單成功</span></label>
+    ${err?`<p class="err">${esc(err)}</p>`:''}
+    <div style="margin-top:14px"><button class="pri" id="send" style="width:100%">送出</button></div></div>`;
+}
+async function send(){
+  if(sending)return;
+  const h=$('#h').value.trim().replace(/^@/,''),note=$('#n').value.trim().slice(0,200);sessionStorage.setItem('h',h);sessionStorage.setItem('n',note);
+  if(!/^[A-Za-z0-9._]{1,30}$/.test(h))return vForm('請填正確的 Threads 帳號（英文、數字、底線或點）');
+  if(!$('#agree').checked)return vForm('請先勾選同意私訊代碼');
+  const items=lines().map(x=>({p:x.p.id,v:x.v,q:x.n}));if(!items.length)return vPick();
+  sending=true;$('#send').disabled=true;$('#send').textContent='送出中…';
+  const code=Array.from(crypto.getRandomValues(new Uint8Array(4)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');
+  try{
+    const ref=await Promise.race([addDoc(collection(db,'requests'),{v:2,handle:h,items,note,code,status:'pending',createdAt:serverTimestamp()}),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),15000))]);
+    remember(ref.id);cart={};sessionStorage.removeItem('n');location.replace('?r='+ref.id);
+  }catch(e){sending=false;vForm(e.message==='timeout'?'網路好像不太穩，請再按一次送出':'送出失敗，請稍後再試或直接私訊我們')}
+}
+
+/* ---------- 申請狀態 ---------- */
+function vStatus(id){
+  onSnapshot(doc(db,'requests',id),s=>{
+    if(!s.exists())return fail('找不到這筆申請');
+    const r=s.data(),L=(r.items||[]).map(it=>{const p=cat&&cat.products.find(x=>x.id===it.p);return{nm:p?name(p,it.v):'商品',n:it.q,pr:p?p.twd:0}}),t=L.reduce((a,x)=>a+x.n*x.pr,0);
+    const items=`<ul>${L.map(x=>`<li><span>${esc(x.nm)} ×${x.n}</span><span>${x.pr?nt(x.n*x.pr):''}</span></li>`).join('')}</ul>${t?`<p style="text-align:right;margin:8px 0 0"><b>預估 ${nt(t)}</b></p>`:''}`;
+    if(r.status==='pending'){const dm=(cat&&cat.dm)||'';
+      M.innerHTML=`<div class="card"><h2>還差一步！請私訊這組代碼</h2><div class="code">#${esc(r.code)}</div>
+        <p>請在 Threads 私訊 <b>@${esc(dm)}</b> 這組代碼，我們確認後才算下單成功。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="cp" data-c="#${esc(r.code)}">複製代碼</button>${dm?`<a class="ghost" style="display:inline-flex;align-items:center;text-decoration:none" href="https://www.threads.com/@${encodeURIComponent(dm)}" target="_blank" rel="noopener">打開 @${esc(dm)}</a>`:''}</div>
+        <p class="muted">這個網頁可以加入書籤，確認後會自動更新。</p></div>
+        <div class="card"><h2>@${esc(r.handle)} 的申請</h2>${items}</div>`+myList(id);
+    }else if(r.status==='confirmed'||r.status==='merged'){
+      M.innerHTML=`<div class="card ok"><h2>✓ 已確認，下單成功！</h2><p>之後可以用這個連結追蹤採購進度：</p>${r.pub?`<p><a href="/track/?t=${encodeURIComponent(r.pub)}">查看訂單進度 →</a></p>`:''}</div><div class="card"><h2>@${esc(r.handle)} 的申請</h2>${items}</div>`+myList(id);
+    }else{
+      M.innerHTML=`<div class="card"><h2>這筆申請沒有成立</h2><p class="muted">如果有疑問，請直接私訊我們。</p></div><div class="card">${items}</div>`+myList(id);
+    }
+  },()=>fail('目前看不到這筆申請'));
+}
+function myList(cur){const ids=mine().filter(x=>x!==cur);return ids.length?`<p class="muted" style="text-align:center">你在這支手機送出過的申請：${ids.map((x,i)=>`<a href="?r=${encodeURIComponent(x)}">第 ${ids.length-i} 筆</a>`).join('、')}</p>`:''}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k){const k=b.dataset.k,n=Math.max(0,(cart[k]||0)+Number(b.dataset.d));const lim=cat.limit||0;cart[k]=lim?Math.min(lim,n):Math.min(20,n);const y=scrollY;vPick();scrollTo(0,y);return}
+  if(b.id==='next'){vForm();scrollTo(0,0);return}
+  if(b.id==='back'){vPick();return}
+  if(b.id==='send'){send();return}
+  if(b.id==='cp'){navigator.clipboard.writeText(b.dataset.c).then(()=>{b.textContent='已複製 ✓'},()=>{})}
+});
+
+(async()=>{
+  cat=await loadCat();head();
+  if(rid){vStatus(rid);return}
+  if(!cat)return fail('下單頁暫時打不開');
+  if(!cat.open)return M.innerHTML=`<div class="card big"><b>目前沒有開放網站下單</b><p class="muted">有需要的話請直接私訊我們。</p></div>`+myList();
+  if(!cat.products.length)return M.innerHTML=`<div class="card big"><b>目前沒有可以下單的商品</b></div>`;
+  vPick();
+})();
+</script>
+</body></html>
