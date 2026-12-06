@@ -3,10 +3,22 @@
     "public": "site",
     "cleanUrls": false,
     "headers": [
-      { "source": "**/*.@(html|js|txt)", "headers": [ { "key": "Cache-Control", "value": "no-cache" } ] }
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
     ],
     "redirects": [
-      { "source": "/", "destination": "/app/", "type": 302 }
+      {
+        "source": "/",
+        "destination": "/app/",
+        "type": 302
+      }
     ]
   }
 }
