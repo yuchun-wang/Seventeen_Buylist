@@ -355,10 +355,21 @@ function dupCheck(){
   const hit=n&&orders.filter(o=>o.id!==draft.id&&norm(o.customer)===n);
   el.innerHTML=hit&&hit.length?`<div class="dup">這位客人已經有 ${hit.length} 筆訂單了${hit.map(o=>`<button data-edit="${esc(o.id)}">改 #${o.seq}</button>`).join('')}</div>`:'';
 }
+const nextSeq=()=>Math.max(0,...orders.flatMap(o=>[o.seq||0,...(o.items||[]).map(i=>i.seq||0)]))+1;
+// 編輯既有訂單時，新加的品項（或加量的部分）排在現在的順位，不插隊
+function queueAddons(orig,items){
+  const pool={};for(const it of (orig||[])){const k=it.p+'|'+(it.v||'_')+'|'+(it.seq??'');pool[k]=(pool[k]||0)+(it.q||1)}
+  let ns=nextSeq();const out=[];
+  for(const it of items){const k=it.p+'|'+(it.v||'_')+'|'+(it.seq??'');const have=pool[k]||0,q=it.q||1;
+    if(it.seq!=null||have>=q){pool[k]=Math.max(0,have-q);out.push(it);continue}
+    if(have>0){out.push({...it,q:have});pool[k]=0}
+    out.push({p:it.p,v:it.v||'_',q:q-have,seq:ns})}
+  return out}
 async function save(){
   const d=draft;d.customer=d.customer.trim().replace(/^@/,'');
   if(!d.customer)return toast('請填客人帳號');
   if(saving)return;const isNew=!d.id;if(!d.newId)d.newId=db.collection('orders').doc().id;const id=d.id||d.newId;
+  if(d.id){const o0=orders.find(o=>o.id===d.id);if(o0)d.items=queueAddons(o0.items,d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})))}
   const body={customer:d.customer,channel:d.channel,status:d.status,note:d.note.trim(),items:d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})),seq:d.seq??Math.max(0,...orders.map(o=>o.seq||0))+1,createdAt:d.createdAt||Date.now(),packed:!!d.packed,personal:!!d.personal};
   saving=true;setTimeout(()=>saving=false,1500);
   db.doc('orders/'+id).set(body).catch(fail);
@@ -408,7 +419,12 @@ addEventListener('beforeunload',e=>{if(pendN>0){e.preventDefault();e.returnValue
 addEventListener('hashchange',()=>{go();scrollTo(0,0)});
 let first=true;
 let renamed=false,zBusy=false;
-function migrateZhe(){if(tripped||zBusy||!db)return;const R=x=>typeof x==='string'?x.replace(/哲/g,'喆'):x,RK=o=>{const r={};for(const[k,v]of Object.entries(o||{})){const nk=R(k);r[nk]=(typeof v==='number'&&typeof r[nk]==='number')?r[nk]+v:v}return r};
+let arsFixed=false;
+function fixArs(){if(arsFixed||tripped||!db)return;const o=orders.find(x=>x.customer==='ars_st.yoon');if(!o)return;arsFixed=true;
+  const pads=(o.items||[]).filter(i=>i.p==='pad'&&i.seq==null),tot=pads.reduce((a,i)=>a+(i.q||1),0);if(tot<2)return;
+  const rest=(o.items||[]).filter(i=>!(i.p==='pad'&&i.seq==null));
+  db.doc('orders/'+o.id).update({items:[...rest,{p:'pad',v:'_',q:1},{p:'pad',v:'_',q:tot-1,seq:nextSeq()}]}).catch(fail)}
+function migrateZhe(){if(tripped||zBusy||!db)return;fixArs();const R=x=>typeof x==='string'?x.replace(/哲/g,'喆'):x,RK=o=>{const r={};for(const[k,v]of Object.entries(o||{})){const nk=R(k);r[nk]=(typeof v==='number'&&typeof r[nk]==='number')?r[nk]+v:v}return r};
      const has=o=>JSON.stringify(o||'').includes('哲'),ops=[];
      for(const p of products)if(has({v:p.variants,b:Object.keys(p.bought||{}),n:p.name})){const{id,...d}=p;ops.push(['set','products/'+id,{...d,name:R(d.name),variants:(d.variants||[]).map(R),bought:RK(d.bought)}])}
      for(const o of orders)if(has(o.items))ops.push(['update','orders/'+o.id,{items:o.items.map(it=>({...it,v:R(it.v)}))}]);
