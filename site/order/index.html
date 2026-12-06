@@ -2,12 +2,12 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>代購下單</title>
 <meta name="robots" content="noindex">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fbfbfe,#14162a);--card:light-dark(#fff,#1e2140);--ink:light-dark(#1b1f3b,#eceefa);--mute:light-dark(#5d6385,#a3a8c8);--line:light-dark(#e1e4f0,#30355c);--band:light-dark(#3f53a0,#232a55);--rose:light-dark(#c9466b,#f08aa6);--rosebg:light-dark(#fde8ee,#3a2238);--ok:light-dark(#1f7a4d,#7fdcae);--okbg:light-dark(#e3f5ec,#173a2b);--warn:light-dark(#8a5200,#f2c26b);--warnbg:light-dark(#fff1d6,#3b2f16)}
 *{box-sizing:border-box}body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
-header{background:var(--band);color:#fff;padding:22px 18px 26px}header h1{margin:0;font-size:22px}header p{margin:2px 0 0;opacity:.85;font-size:14px}
-main{max-width:560px;margin:-14px auto 120px;padding:0 14px}
+header{padding:26px 20px 92px;border-radius:0 0 30px 30px}header>div{max-width:560px;margin:0 auto;padding-right:min(36%,170px)}header h1{margin:0;font-size:22px;line-height:1.45;display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone}header p{margin:6px 0 0;font-size:14px}
+main{max-width:560px;margin:-56px auto 120px;padding:0 14px;position:relative}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .muted{color:var(--mute);font-size:14px}.notice{background:var(--rosebg);border-color:var(--rose)}.notice p{margin:4px 0 0;white-space:pre-line}
 h2{font-size:17px;margin:0 0 2px}.price{color:var(--mute);font-size:14px;font-weight:400}
@@ -24,13 +24,40 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .chk{display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:15px}.chk input{width:22px;height:22px;flex:none;margin-top:2px}
 .err{color:var(--rose);font-size:14px;margin:6px 0 0}
-.code{font-family:ui-monospace,monospace;font-size:40px;font-weight:700;letter-spacing:.08em;color:var(--rose);text-align:center;margin:8px 0}
+.code{font-family:ui-monospace,monospace;font-size:40px;font-weight:700;letter-spacing:.1em;color:var(--title);text-align:center;margin:10px 0;border:3px dashed #B4C4E6;border-radius:16px;padding:6px 0}
 .ok{background:var(--okbg);border-color:var(--ok)}.ok h2{color:var(--ok)}
 ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}
 .big{text-align:center;padding:30px 10px}a{color:var(--rose)}
 .ghost{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:14px;min-height:44px;padding:0 14px}
-</style></head><body>
-<header><h1 id="t">代購下單</h1><p id="sub">選好商品後送出，再私訊代碼給我們就完成了</p></header>
+.step button{width:40px;height:40px;border-radius:50%;font-weight:700}
+.step button[data-d="-1"]{background:#FFE6EA;color:#B5577A}.step button[data-d="1"]{background:var(--blue);color:#4F5F92}
+.bar{border-top:2px solid var(--pen)!important}
+.ghost{box-shadow:2px 2px 0 var(--pen)!important;border:2px solid var(--pen)!important;background:#fff!important}
+.ok{background:#F3F7FF!important}.ok h2{color:var(--ok)}
+.chiplab{display:inline-block;background:#E7EEFB;color:#4F6FA8;border:2px solid #7F9AD0;border-radius:999px;padding:1px 12px;font-size:13px;font-weight:700}
+.flow{display:flex;align-items:flex-start;background:#fff;border:2px solid var(--pen);border-radius:18px;box-shadow:3px 4px 0 var(--shadow);padding:12px 6px 10px;margin-bottom:4px;list-style:none}
+.flow li{flex:1;text-align:center;font-size:12px;color:var(--mute);position:relative;padding:0!important;border:0!important;display:block}
+.flow li:not(:last-child)::after{content:"";position:absolute;top:14px;left:calc(50% + 17px);right:calc(-50% + 17px);border-top:2px dashed #C9D3EA}
+.flow li.done:not(:last-child)::after{border-top:2px solid var(--sere)}
+.flow .d{width:28px;height:28px;margin:0 auto 4px;border-radius:50%;border:2px solid #C9D3EA;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#A9B1C9}
+.flow .done .d{background:var(--blue);border-color:var(--pen);color:#4F5F92}
+.flow .cur .d{background:var(--pink);border-color:var(--pen);color:#5B4E66;box-shadow:2px 2px 0 var(--pen);transform:scale(1.12)}
+.flow .cur{color:var(--ink);font-weight:800}
+.flow .key .d{border-color:var(--pink2);color:var(--rose)}.flow .key.done .d{border-color:var(--pen);color:#4F5F92}
+.flow .key b{display:block;color:var(--rose);font-size:11px}
+.flow .star{position:absolute;top:-9px;left:50%;margin-left:9px;font-size:13px;color:var(--pink2)}
+.dm{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:2px solid var(--pen);border-radius:14px;background:#EEF3FF;box-shadow:2px 3px 0 var(--shadow);text-decoration:none;color:var(--ink)}
+.dm:active{transform:translate(2px,2px);box-shadow:none}
+.dm .ic{width:32px;height:32px;flex:none;border-radius:50%;background:#fff;border:2px solid var(--pen);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;color:var(--ink)}
+.dm span.t{flex:1;font-size:13px;line-height:1.35;color:var(--mute)}.dm span.t b{font-size:14px;color:var(--title)}.dm .go{font-weight:800;color:var(--title);font-size:18px}
+.mine{margin-top:12px;padding-top:10px;border-top:2px dotted var(--line);font-size:13px;color:var(--mute)}
+.mine a{display:inline-block;margin:6px 6px 0 0;padding:3px 12px;border:2px solid var(--pink2);border-radius:999px;color:var(--rose);font-weight:700;text-decoration:none;background:var(--rosebg);font-size:13px}
+.alert{background:var(--rosebg);border:2px dashed var(--pink2);border-radius:14px;padding:9px 12px;font-size:14px;color:#8F3D5C;margin:12px 0;text-align:left;line-height:1.55}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.btns>*{flex:1;min-width:130px}
+a.pri{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+</style>
+<link rel="stylesheet" href="/theme.css"></head><body>
+<header><img class="ill" src="/deco.svg" alt=""><div><h1 id="t">代購下單</h1><p id="sub">選好商品送出，再私訊代碼給我們就完成囉 ♡</p></div></header>
 <main id="m"><div class="card big muted">讀取中…</div></main>
 <div class="bar" id="bar" hidden><div class="in"><div><b id="cnt">0 件</b><div class="muted" id="sum">NT$0</div></div><button class="pri" id="next">下一步</button></div></div>
 <script src="/app/config.js"></script>
@@ -49,6 +76,10 @@ const fail=msg=>M.innerHTML=`<div class="card big"><b>${esc(msg)}</b><p class="m
 const rid=new URLSearchParams(location.search).get('r');
 let cat=null,cart={},sending=false;
 const name=(p,v)=>p.name+(v&&v!=='_'?' '+v:'');
+const FLOW=[['選商品'],['填帳號'],['私訊代碼','一定要！'],['確認成功']];
+const flow=cur=>`<ol class="flow" aria-label="下單流程，目前第 ${cur} 步">${FLOW.map(([t,k],i)=>{const n=i+1,c=(n<cur||cur===5)?'done':n===cur?'cur':'';return `<li class="${c}${k?' key':''}"${n===cur?' aria-current="step"':''}>${k?'<span class="star" aria-hidden="true">★</span>':''}<div class="d">${c==='done'?'✓':n}</div>${t}${k?`<b>${k}</b>`:''}</li>`}).join('')}</ol>`;
+const dmUrl=dm=>'https://www.threads.com/@'+encodeURIComponent(dm);
+const dmBtn=()=>{const dm=cat&&cat.dm;return dm?`<a class="dm" href="${dmUrl(dm)}" target="_blank" rel="noopener"><span class="ic" aria-hidden="true">@</span><span class="t"><b>有問題？私訊我</b><br>Threads @${esc(dm)}</span><span class="go" aria-hidden="true">›</span></a>`:''};
 
 async function loadCat(){
   try{const s=await getDoc(doc(db,'public','catalog'));if(!s.exists())return null;return s.data()}catch(e){return null}
@@ -59,10 +90,10 @@ function head(){if(cat&&cat.title){$('#t').textContent=cat.title;document.title=
 function vPick(){
   head();$('#bar').hidden=false;
   const lim=cat.limit||0;
-  M.innerHTML=(cat.notice?`<div class="card notice"><b>📢 下單須知</b><p>${esc(cat.notice)}</p></div>`:'')+
+  M.innerHTML=flow(1)+`<div class="card notice"><b>📢 下單須知</b>${cat.notice?`<p>${esc(cat.notice)}</p>`:''}${dmBtn()}${myList()}</div>`+
     cat.products.map(p=>`<div class="card"><h2>${esc(p.name)} <span class="price">${nt(p.twd)}／個</span></h2>
       ${p.variants.map(v=>{const k=p.id+'|'+v,n=cart[k]||0;return `<div class="vrow${n?' on':''}"><b>${v==='_'?'數量':esc(v)}</b><div class="step"><button data-d="-1" data-k="${esc(k)}" aria-label="${esc(name(p,v))} 減一">−</button><span>${n}</span><button data-d="1" data-k="${esc(k)}" aria-label="${esc(name(p,v))} 加一"${lim&&n>=lim?' disabled':''}>＋</button></div></div>`}).join('')}
-      ${lim?`<p class="muted" style="margin:6px 0 0">每款最多 ${lim} 個</p>`:''}</div>`).join('')+myList();
+      ${lim?`<p class="muted" style="margin:6px 0 0">每款最多 ${lim} 個</p>`:''}</div>`).join('');
   bar();
 }
 function lines(){const L=[];for(const k in cart){const n=cart[k];if(!n)continue;const [pid,v]=[k.slice(0,k.indexOf('|')),k.slice(k.indexOf('|')+1)];const p=cat.products.find(x=>x.id===pid);if(p)L.push({p,v,n})}return L}
@@ -71,7 +102,7 @@ function bar(){const L=lines(),c=L.reduce((a,x)=>a+x.n,0),t=L.reduce((a,x)=>a+x.
 /* ---------- 填資料 ---------- */
 function vForm(err){
   $('#bar').hidden=true;const L=lines(),t=L.reduce((a,x)=>a+x.n*x.p.twd,0);
-  M.innerHTML=`<div class="card"><h2>確認商品</h2><ul>${L.map(x=>`<li><span>${esc(name(x.p,x.v))} ×${x.n}</span><span>${nt(x.n*x.p.twd)}</span></li>`).join('')}</ul>
+  M.innerHTML=flow(2)+`<div class="card"><h2>確認商品</h2><ul>${L.map(x=>`<li><span>${esc(name(x.p,x.v))} ×${x.n}</span><span>${nt(x.n*x.p.twd)}</span></li>`).join('')}</ul>
     <p style="text-align:right;margin:8px 0 0"><b>預估 ${nt(t)}</b></p><p class="muted">最後只收買到的商品；實際能不能買到，我們會再跟你確認。</p>
     <button class="ghost" id="back">← 修改商品</button></div>
     <div class="card"><label for="h">你的 Threads 帳號</label><input id="h" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 abc_123" value="${esc(sessionStorage.getItem('h')||'')}">
@@ -101,19 +132,23 @@ function vStatus(id){
     const r=s.data(),L=(r.items||[]).map(it=>{const p=cat&&cat.products.find(x=>x.id===it.p);return{nm:p?name(p,it.v):'商品',n:it.q,pr:p?p.twd:0}}),t=L.reduce((a,x)=>a+x.n*x.pr,0);
     const items=`<ul>${L.map(x=>`<li><span>${esc(x.nm)} ×${x.n}</span><span>${x.pr?nt(x.n*x.pr):''}</span></li>`).join('')}</ul>${t?`<p style="text-align:right;margin:8px 0 0"><b>預估 ${nt(t)}</b></p>`:''}`;
     if(r.status==='pending'){const dm=(cat&&cat.dm)||'';
-      M.innerHTML=`<div class="card"><h2>還差一步！請私訊這組代碼</h2><div class="code">#${esc(r.code)}</div>
-        <p>請在 Threads 私訊 <b>@${esc(dm)}</b> 這組代碼，我們確認後才算下單成功。</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="cp" data-c="#${esc(r.code)}">複製代碼</button>${dm?`<a class="ghost" style="display:inline-flex;align-items:center;text-decoration:none" href="https://www.threads.com/@${encodeURIComponent(dm)}" target="_blank" rel="noopener">打開 @${esc(dm)}</a>`:''}</div>
+      hd('還差一步！','請私訊這組代碼給我們');
+      M.innerHTML=flow(3)+`<div class="card" style="text-align:center"><span class="chiplab">你的代碼</span><div class="code">#${esc(r.code)}</div>
+        <div class="alert">⚠️ <b>還沒完成喔！</b>要把這組代碼私訊給 <b>@${esc(dm)}</b>，我們對上代碼後才算下單成功 ♡</div>
+        <div class="btns"><button class="pri" id="cp" data-c="#${esc(r.code)}">複製代碼</button>${dm?`<a class="pri blue" href="${dmUrl(dm)}" target="_blank" rel="noopener">去私訊 ›</a>`:''}</div>
         <p class="muted">這個網頁可以加入書籤，確認後會自動更新。</p></div>
-        <div class="card"><h2>@${esc(r.handle)} 的申請</h2>${items}</div>`+myList(id);
+        <div class="card"><h2>@${esc(r.handle)} 的申請</h2>${items}</div>`+mineCard(id);
     }else if(r.status==='confirmed'||r.status==='merged'){
-      M.innerHTML=`<div class="card ok"><h2>✓ 已確認，下單成功！</h2><p>之後可以用這個連結追蹤採購進度：</p>${r.pub?`<p><a href="/track/?t=${encodeURIComponent(r.pub)}">查看訂單進度 →</a></p>`:''}</div><div class="card"><h2>@${esc(r.handle)} 的申請</h2>${items}</div>`+myList(id);
+      hd('下單成功 ♡','謝謝你～可以用下面的連結追蹤進度');
+      M.innerHTML=flow(5)+`<div class="card ok"><h2>✓ 已確認，下單成功！</h2><p>之後可以用這個連結追蹤採購進度：</p>${r.pub?`<p><a href="/track/?t=${encodeURIComponent(r.pub)}">查看訂單進度 →</a></p>`:''}</div><div class="card"><h2>@${esc(r.handle)} 的申請</h2>${items}</div>`+mineCard(id);
     }else{
-      M.innerHTML=`<div class="card"><h2>這筆申請沒有成立</h2><p class="muted">如果有疑問，請直接私訊我們。</p></div><div class="card">${items}</div>`+myList(id);
+      M.innerHTML=`<div class="card"><h2>這筆申請沒有成立</h2><p class="muted">如果有疑問，請直接私訊我們。</p></div><div class="card">${items}</div>`+mineCard(id);
     }
   },()=>fail('目前看不到這筆申請'));
 }
-function myList(cur){const ids=mine().filter(x=>x!==cur);return ids.length?`<p class="muted" style="text-align:center">你在這支手機送出過的申請：${ids.map((x,i)=>`<a href="?r=${encodeURIComponent(x)}">第 ${ids.length-i} 筆</a>`).join('、')}</p>`:''}
+function myList(cur){const ids=mine().filter(x=>x!==cur);return ids.length?`<div class="mine">🔎 你在這支手機送出過的申請：<br>${ids.map((x,i)=>`<a href="?r=${encodeURIComponent(x)}">第 ${ids.length-i} 筆 ›</a>`).join('')}</div>`:''}
+function mineCard(cur){const l=myList(cur),d=dmBtn();return l||d?`<div class="card">${d}${l}</div>`:''}
+function hd(t,p){$('#t').textContent=t;$('#sub').textContent=p}
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.k){const k=b.dataset.k,n=Math.max(0,(cart[k]||0)+Number(b.dataset.d));const lim=cat.limit||0;cart[k]=lim?Math.min(lim,n):Math.min(20,n);const y=scrollY;vPick();scrollTo(0,y);return}
@@ -127,7 +162,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   cat=await loadCat();head();
   if(rid){vStatus(rid);return}
   if(!cat)return fail('下單頁暫時打不開');
-  if(!cat.open)return M.innerHTML=`<div class="card big"><b>目前沒有開放網站下單</b><p class="muted">有需要的話請直接私訊我們。</p></div>`+myList();
+  if(!cat.open)return M.innerHTML=`<div class="card big"><b>目前沒有開放網站下單</b><p class="muted">有需要的話請直接私訊我們。</p>${dmBtn()}${myList()}</div>`;
   if(!cat.products.length)return M.innerHTML=`<div class="card big"><b>目前沒有可以下單的商品</b></div>`;
   vPick();
 })();

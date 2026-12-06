@@ -1,0 +1,58 @@
+/* Carat theme: Rose Quartz + Serenity, Japanese hand-drawn stationery look.
+   Loaded after each page's own styles, so it overrides their colours. */
+:root{color-scheme:light;
+  --bg:#F7F9FF;--card:#fff;--ink:#3F4362;--mute:#6B7090;--line:#D6DDEE;--pen:#6B6F8E;
+  --band:#CFDCF3;--rose:#B94A72;--rosebg:#FFEFF3;--pink:#F7CAC9;--pink2:#F3A6B5;
+  --blue:#C9D6F0;--sere:#92A8D1;--title:#4F5D8F;
+  --ok:#3D6DB5;--okbg:#EAF1FF;--warn:#8A5A12;--warnbg:#FFF5DA;
+  --shadow:#CBD5EC}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+body{font-family:"Huninn","Noto Sans TC",system-ui,sans-serif!important;color:var(--ink);
+  background-color:var(--bg);
+  background-image:linear-gradient(#E6ECF8 1px,transparent 1px),linear-gradient(90deg,#E6ECF8 1px,transparent 1px);
+  background-size:20px 20px}
+button,a,input,label,select{touch-action:manipulation}
+
+/* header band */
+header{position:relative;overflow:hidden;color:var(--title)!important;
+  background:linear-gradient(180deg,#CFDCF3 0%,#E4E3F3 55%,#F9DDE2 100%)!important}
+header h1{color:var(--title)!important;text-shadow:none}
+header h1 .ul,header h1#t{background:linear-gradient(transparent 62%,#fff 62%,#fff 88%,transparent 88%)}
+header p{color:#6E76A0!important;opacity:1!important}
+header h1,header p{position:relative;z-index:1}
+header .ill{position:absolute;right:0;top:0;height:100%;max-height:200px;width:auto;pointer-events:none}
+
+/* cards: outlined, offset shadow */
+.card,.set,.trip,.bsum,.prod,.slip,.pk,.spend,.tip,.nbox{
+  border:2px solid var(--pen)!important;box-shadow:3px 4px 0 var(--shadow);border-radius:18px}
+.slip{border-left-width:6px!important}
+.slip.s0,.slip.s1{border-left-color:#E0B45A!important}.slip.s2{border-left-color:var(--pink2)!important}
+.slip.s3{border-left-color:var(--sere)!important}.slip.s4{border-left-color:var(--ok)!important}
+.tip,.nbox{border-style:dashed!important;box-shadow:none}
+/* washi tape on top of a card */
+.card,.set,.trip{position:relative}
+.card::before,.set::before,.trip::before{content:"";position:absolute;top:-10px;left:22px;width:62px;height:18px;transform:rotate(-4deg);
+  background:repeating-linear-gradient(45deg,#F7CAC9 0 6px,#FBE2E4 6px 12px);opacity:.9;border-radius:2px;pointer-events:none}
+.card:nth-of-type(even)::before,.set:nth-of-type(even)::before{background:repeating-linear-gradient(45deg,#B4C4E6 0 6px,#DCE5F6 6px 12px);left:auto;right:26px;transform:rotate(3deg)}
+.card,.set{margin-top:16px}
+.notice{background:#FFFDF8!important}
+.notice b{color:var(--title)}
+
+/* buttons: sticker style */
+button{border:2px solid var(--pen);border-radius:14px;box-shadow:2px 2px 0 var(--pen);background:#fff;color:var(--ink);transition:transform .06s,box-shadow .06s}
+button:active:not(:disabled){transform:translate(2px,2px);box-shadow:0 0 0 var(--pen)}
+button:disabled{box-shadow:none;opacity:.45}
+.pri{background:var(--pink)!important;color:#4A3F5C!important;border:2px solid var(--pen)!important;box-shadow:3px 3px 0 var(--pen)!important;font-weight:700}
+.pri.blue{background:var(--blue)!important}
+.chip{box-shadow:none;border-width:2px;border-color:var(--line)}
+.chip.on{background:var(--blue)!important;color:var(--title)!important;border-color:var(--pen)!important}
+.danger{color:var(--rose)!important;border-color:var(--rose)!important;box-shadow:2px 2px 0 var(--rose)}
+input,select,textarea{border:2px solid var(--line)!important;border-radius:12px;background:#fff}
+input:focus,select:focus,textarea:focus{border-color:var(--sere)!important;outline:none}
+:focus-visible{outline:3px solid var(--sere)!important;outline-offset:2px}
+input[type=checkbox]{accent-color:var(--sere)}
+
+/* dotted rules */
+ul:not(.lines)>li,.vrow,.brow,.trow{border-top-style:dotted!important;border-top-width:2px!important;border-top-color:var(--line)!important}
+ul:not(.lines)>li:first-child,.vrow:first-of-type{border-top:0!important}
+a{color:var(--rose)}

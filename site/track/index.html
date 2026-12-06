@@ -2,12 +2,12 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>訂單進度</title>
 <meta name="robots" content="noindex">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fbfbfe,#14162a);--card:light-dark(#fff,#1e2140);--ink:light-dark(#1b1f3b,#eceefa);--mute:light-dark(#5d6385,#a3a8c8);--line:light-dark(#e1e4f0,#30355c);--band:light-dark(#3f53a0,#232a55);--rose:light-dark(#c9466b,#f08aa6);--rosebg:light-dark(#fde8ee,#3a2238);--ok:light-dark(#1f7a4d,#7fdcae);--okbg:light-dark(#e3f5ec,#173a2b);--warn:light-dark(#8a5200,#f2c26b);--warnbg:light-dark(#fff1d6,#3b2f16)}
 *{box-sizing:border-box}body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
-header{background:var(--band);color:#fff;padding:22px 18px 26px}header p{margin:2px 0 0;opacity:.85;font-size:14px}header h1{margin:0;font-size:22px}
-main{max-width:560px;margin:-14px auto 40px;padding:0 14px}
+header{padding:26px 20px 92px;border-radius:0 0 30px 30px}header>div{max-width:560px;margin:0 auto;padding-right:min(36%,170px)}header p{margin:6px 0 0;font-size:14px}header h1{margin:0;font-size:22px;line-height:1.45;display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+main{max-width:560px;margin:-56px auto 40px;padding:0 14px;position:relative}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .who{font-size:20px;font-weight:700}.muted{color:var(--mute);font-size:14px}
 .steps{display:flex;gap:4px;margin:14px 0 4px}.steps div{flex:1;text-align:center;font-size:12px;color:var(--mute)}
@@ -19,8 +19,14 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 .pr{display:block;font-size:13px;color:var(--mute)}
 .amt{display:flex;justify-content:space-between;font-weight:700;font-size:17px}
 .big{text-align:center;padding:30px 10px}.cancel{background:var(--rosebg);color:var(--rose);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
-</style></head><body>
-<header><h1 id="t">訂單進度</h1><p>這頁只能看、不能修改，會自動更新。</p></header>
+.who{color:var(--title)}
+.steps i{height:10px;border:2px solid var(--pen);background:#fff}.steps .on i{background:repeating-linear-gradient(45deg,var(--pink) 0 5px,#B4C4E6 5px 10px)}
+.tag{border:2px solid currentColor;transform:rotate(-3deg);font-weight:700}
+.tag.got{background:var(--okbg);color:var(--ok)}.tag.fail{background:var(--rosebg);color:var(--rose)}
+.amt span:last-child{color:var(--title)}
+</style>
+<link rel="stylesheet" href="/theme.css"></head><body>
+<header><img class="ill" src="/deco.svg" alt=""><div><h1 id="t">訂單進度</h1><p>這頁只能看、不能修改，會自動更新 ♡</p></div></header>
 <main id="m"><div class="card big muted">讀取中…</div></main>
 <script src="/app/config.js"></script>
 <script type="module">

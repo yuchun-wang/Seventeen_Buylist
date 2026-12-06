@@ -3,7 +3,7 @@
 <title>代購訂單管理</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: brisk shop-counter tool for two people in the middle of a rush
    IDEA: a 代購 order-slip pad — each order is a slip, the buy list is a tally sheet
@@ -36,7 +36,7 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 #stat{font-size:14px;color:var(--warn);background:var(--warnbg);border-radius:10px;padding:8px 12px;margin-top:14px}
 #stat:empty{display:none}
 </style>
-<header><svg class="snow" viewBox="0 0 320 110" aria-hidden="true"><defs><g id="fl" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M0-12V12M-10.4-6 10.4 6M-10.4 6 10.4-6"/><path d="M-4-9 0-5 4-9M-4 9 0 5 4 9" fill="none"/></g></defs><use href="#fl" x="60" y="30"/><use href="#fl" x="150" y="70" transform="scale(1)"/><use href="#fl" x="250" y="28"/><use href="#fl" x="290" y="82"/><use href="#fl" x="205" y="52"/><circle cx="100" cy="80" r="3" fill="#fff"/><circle cx="120" cy="18" r="2" fill="#fff"/><circle cx="270" cy="55" r="2.5" fill="#fff"/></svg>
+<header><img class="ill" src="/deco.svg" alt="">
 <div class="wrap"><h1 id="ttl">代購訂單</h1><p>進貨看「採購」，接單看「訂單」，兩個人同時開也會即時同步<span id="who"></span></p></div></header>
 <nav id="nav"><a href="#buy" data-v="buy">採購</a><a href="#orders" data-v="orders">訂單</a><a href="#req" data-v="req">申請</a><a href="#new" data-v="new">＋新增</a><a href="#pack" data-v="pack">包貨</a><a href="#setup" data-v="setup">設定</a></nav>
 
@@ -126,6 +126,30 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 #modal[hidden]{display:none}
 .sheet{background:var(--bg);width:min(620px,100%);border-radius:18px 18px 0 0;padding:16px max(4vw,14px) 22px}
 .sheet textarea{min-height:200px;margin:10px 0}
+</style>
+<link rel="stylesheet" href="/theme.css">
+<style>
+header{padding:18px 0 16px!important}
+header .ill{height:118%;top:-4%;right:-24px;opacity:.95;clip-path:inset(0 0 0 30%)}
+header .wrap{padding-right:min(42%,230px)}
+header h1{display:inline;font-size:clamp(20px,4.2vw,28px)!important;line-height:1.4!important;background:linear-gradient(transparent 62%,#fff 62%,#fff 88%,transparent 88%);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+header p{margin-top:4px!important}
+nav{background:#F9DDE2!important;border-bottom:2px solid var(--pen);padding-top:6px!important}
+nav a{color:var(--title)!important;opacity:.9;border:2px solid transparent;border-bottom:0;margin-bottom:-2px}
+nav a.on{background:#fff!important;border-color:var(--pen);color:var(--ink)!important}
+nav .n{background:var(--rose)!important}
+.prod .ph{border-bottom:2px dotted var(--line)!important;background:#FFFDF8}
+.bar{border:2px solid var(--pen);height:10px!important;background:#fff!important}.bar i{background:repeating-linear-gradient(45deg,var(--pink) 0 5px,#B4C4E6 5px 10px)!important}
+.brow.ok,.trow.full{background:#F0F5FF!important}
+.trip.on{background:var(--rosebg)!important}
+.lines li{border:2px solid var(--line)!important}
+.lines .got{background:var(--okbg)!important;border-color:#B4C4E6!important}
+.lines .fail,.lines .part{background:var(--rosebg)!important;border-color:var(--pink)!important}
+.sl{background:#FFF3F6!important;border:2px dashed var(--pink)}
+#toast{background:var(--title)!important;color:#fff!important}
+.sheet{background-color:var(--bg)}
+.ctr button{font-weight:700}
+.chip{border-radius:999px!important}
 </style>
 <main class="wrap"><div id="stat">載入中…</div><div id="view"></div></main>
 <div id="modal" hidden><div class="sheet"><b id="mt">複製訊息</b><div class="chips" id="mk" style="margin-top:10px"></div><textarea id="mtext"></textarea><div class="row" style="margin:0"><button class="pri" id="mcopy">複製</button><button id="mclose">關閉</button></div></div></div>
