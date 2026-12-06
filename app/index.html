@@ -143,11 +143,11 @@ const FIRM=new Set(['已確認','已付款','已出貨']);
 const CH=['Threads','IG','IG小帳','賣貨便','KOCA','其他'];
 const V=$('#view');
 let db=null,products=[],orders=[],cfg={rate:4.3,payInfo:'',title:'',notice:'下一次採購是 12/10，商品預計 12 月底運回台灣。之後會提供 7-11 賣貨便連結給大家下單（貨到付款）。'};
-let oShown=[],got={p:false,o:false},view='',fst='all',fbuy='',q='',draft=null,mOrder=null,delArm=false;
+let oShown=[],got={p:false,o:false},view='',fst='all',fbuy='',q='',draft=null,mOrder=null,delArm=false,saving=false;
 const pend={},timers={},chains={};
 
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)};
-const fail=e=>{console.error(e);toast(e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'這個帳號沒有權限，請用指定的 Google 帳號登入':'儲存失敗，再試一次')};
+const fail=e=>{console.error(e);if(e&&e.code==='resource-exhausted'){$('#stat').textContent='⚠️ 今天的免費額度用完了，改動暫時存不進去（台灣時間下午 4 點後恢復）';return}toast(e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'這個帳號沒有權限，請用指定的 Google 帳號登入':'儲存失敗，再試一次')};
 const prod=id=>products.find(p=>p.id===id);
 const norm=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
 const money=n=>'NT$'+Math.round(n).toLocaleString();
@@ -356,9 +356,10 @@ function dupCheck(){
 async function save(){
   const d=draft;d.customer=d.customer.trim().replace(/^@/,'');
   if(!d.customer)return toast('請填客人帳號');
-  const isNew=!d.id;const id=d.id||db.collection('orders').doc().id;
+  if(saving)return;const isNew=!d.id;if(!d.newId)d.newId=db.collection('orders').doc().id;const id=d.id||d.newId;
   const body={customer:d.customer,channel:d.channel,status:d.status,note:d.note.trim(),items:d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1})),seq:d.seq??Math.max(0,...orders.map(o=>o.seq||0))+1,createdAt:d.createdAt||Date.now(),packed:!!d.packed,personal:!!d.personal};
-  try{await db.doc('orders/'+id).set(body)}catch(e){return fail(e)}
+  saving=true;setTimeout(()=>saving=false,1500);
+  db.doc('orders/'+id).set(body).catch(fail);
   draft=null;toast(isNew?'已新增':'已儲存');location.hash='orders';
   if(isNew)setTimeout(()=>openMsg({id,...body},'confirm'),60);
 }
@@ -398,6 +399,7 @@ function render(){
   ({buy:vBuy,orders:vOrders,new:vNew,pack:vPack,setup:vSetup})[view]();
 }
 function go(){const h=location.hash.slice(1);view=['buy','orders','new','pack','setup'].includes(h)?h:'orders';if(view!=='new')draft=null;if(db)render()}
+addEventListener('beforeunload',e=>{if(pendN>0){e.preventDefault();e.returnValue=''}});
 addEventListener('hashchange',()=>{go();scrollTo(0,0)});
 let first=true;
 let renamed=false,zBusy=false;
@@ -443,7 +445,7 @@ document.addEventListener('click',async e=>{
   if(ds.iq){const it=draft.items[+ds.iq];it.q=(it.q||1)+(+ds.d);if(it.q<1)draft.items.splice(+ds.iq,1);return selList()}
   if(b.id==='fsave')return save();
   if(b.id==='fcancel'){draft=null;location.hash='orders';return}
-  if(b.id==='fdel'){if(!delArm){delArm=true;b.textContent='再按一次確定刪除';return}try{await db.doc('orders/'+draft.id).delete();draft=null;toast('已刪除');location.hash='orders'}catch(er){fail(er)}return}
+  if(b.id==='fdel'){if(!delArm){delArm=true;b.textContent='再按一次確定刪除';return}const did=draft.id;delArm=false;db.doc('orders/'+did).delete().catch(fail);draft=null;toast('已刪除');location.hash='orders';return}
   if(ds.ship){try{await db.doc('orders/'+ds.ship).update({status:'已出貨'});toast('已標記出貨')}catch(er){fail(er)}return}
   if(b.id==='csave'){const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,payInfo:$('#cp').value,notice:$('#cn').value.trim()});toast('設定已儲存');render()}catch(er){fail(er)}return}
   if(ds.psave){await saveP(ds.psave);return vSetup()}
@@ -482,15 +484,19 @@ const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app);
 const fs=getFirestore(app);
 const flat=d=>{const a=[];for(const[k,v]of Object.entries(d)){if(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length)for(const[k2,v2]of Object.entries(v))a.push(new FieldPath(k,k2),v2);else a.push(new FieldPath(k),v)}return a};
 const wrapQ=s=>({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata});
+let pendN=0;
+const watch=pr=>{pendN++;const t=setTimeout(()=>{$('#stat').textContent='⚠️ 改動還沒存到雲端，先不要關掉或重新整理頁面'},8000);
+  return pr.then(r=>{clearTimeout(t);if(--pendN===0&&/還沒存到雲端/.test($('#stat').textContent))$('#stat').textContent='';return r},e=>{clearTimeout(t);pendN--;throw e})};
 const fdb={
   collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fs,p),{includeMetadataChanges:false},s=>n(wrapQ(s)),e),doc:()=>({id:doc(collection(fs,p)).id})}),
-  doc:p=>{const r=doc(fs,...p.split('/'));return{set:(d,m)=>m?setDoc(r,d,{merge:true}):setDoc(r,d),update:d=>{const a=flat(d);return updateDoc(r,a[0],a[1],...a.slice(2))},delete:()=>deleteDoc(r),
+  doc:p=>{const r=doc(fs,...p.split('/'));return{set:(d,m)=>watch(m?setDoc(r,d,{merge:true}):setDoc(r,d)),update:d=>{const a=flat(d);return watch(updateDoc(r,a[0],a[1],...a.slice(2)))},delete:()=>watch(deleteDoc(r)),
     onSnapshot:(n,e)=>onSnapshot(r,s=>n({exists:s.exists(),data:()=>s.data()}),e)}},
   inc:n=>increment(n),
-  ops:async list=>{const b=writeBatch(fs);for(const[op,p,d]of list){const r=doc(fs,...p.split('/'));if(op==='set')b.set(r,d);else if(op==='delete')b.delete(r);else{const a=flat(d);b.update(r,a[0],a[1],...a.slice(2))}}await b.commit()},
+  ops:async list=>{const b=writeBatch(fs);for(const[op,p,d]of list){const r=doc(fs,...p.split('/'));if(op==='set')b.set(r,d);else if(op==='delete')b.delete(r);else{const a=flat(d);b.update(r,a[0],a[1],...a.slice(2))}}await watch(b.commit())},
   batch:async items=>{const b=writeBatch(fs);for(const[p,d]of items)b.set(doc(fs,...p.split('/')),d);await b.commit()}
 };
 let unsubs=[],legacyDone=false,pubs={},pubGot=false,pubTimer=null;
+const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>k!=='up').map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v??null);
 const rid=()=>{const a=crypto.getRandomValues(new Uint8Array(18));return [...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
 function pubPayload(o,A){const I=info(o,A);
   return{t:cfg.title||'',nt:cfg.notice||'',c:o.customer||'',st:o.status||'',oid:o.id,
@@ -499,7 +505,7 @@ function pubPayload(o,A){const I=info(o,A);
 function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(async()=>{
   if(!db||!pubGot||!got.p||!got.o)return;const A=alloc(),ops=[],live=new Set();
   for(const o of orders){if(o.personal)continue;let t=o.pub;if(!t){t=rid();ops.push(['update','orders/'+o.id,{pub:t}])}live.add(t);
-    const d=pubPayload(o,A),old=pubs[t];if(!old||JSON.stringify({...old,up:0})!==JSON.stringify({...d,up:0}))ops.push(['set','public/'+t,{...d,up:Date.now()}])}
+    const d=pubPayload(o,A),old=pubs[t];if(!old||stab(old)!==stab(d))ops.push(['set','public/'+t,{...d,up:Date.now()}])}
   for(const t in pubs)if(!live.has(t))ops.push(['delete','public/'+t]);
   try{for(let i=0;i<ops.length;i+=400)await db.ops(ops.slice(i,i+400))}catch(er){console.warn('public sync',er)}
 },2500)}
@@ -517,7 +523,7 @@ onAuthStateChanged(auth,user=>{
   $('#who').innerHTML=` ・ ${esc(user.email)} <button id="logout" style="min-height:30px;padding:0 10px;margin-left:6px;font-size:13px;color:inherit;background:transparent;border-color:rgb(255 255 255/.5)">登出</button>`;
   db=fdb;$('#stat').textContent='載入中…';
   const timer=setTimeout(()=>{if(!got.o)$('#stat').textContent='資料庫還連不上，請確認網路。'},10000);
-  const err=er=>{clearTimeout(timer);if(er&&er.code==='permission-denied'){signOut(auth);loginView(user.email+' 這個帳號沒有權限，請換 Ruby 或 Hunghua 的 Google 帳號登入。')}else $('#stat').textContent='資料讀取中斷，請重新整理頁面。（'+(er&&er.code||'')+'）'};
+  const err=er=>{clearTimeout(timer);if(er&&er.code==='permission-denied'){signOut(auth);loginView(user.email+' 這個帳號沒有權限，請換 Ruby 或 Hunghua 的 Google 帳號登入。')}else if(er&&er.code==='resource-exhausted')$('#stat').textContent='⚠️ 今天的免費額度用完了，暫時讀不到最新資料（台灣時間下午 4 點後恢復）';else $('#stat').textContent='資料讀取中斷，請重新整理頁面。（'+(er&&er.code||'')+'）'};
   unsubs=[
     db.collection('products').onSnapshot(s=>{products=s.docs.map(d=>({id:d.id,...d.data()}));got.p=true;onData()},err),
     db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));got.o=true;clearTimeout(timer);onData()},err),
