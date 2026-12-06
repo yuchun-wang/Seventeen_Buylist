@@ -25,14 +25,16 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 <script src="/app/config.js"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,doc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,doc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const M=document.getElementById('m'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const nt=n=>'NT$'+Number(n).toLocaleString();
 const t=new URLSearchParams(location.search).get('t');
 const none=msg=>M.innerHTML=`<div class="card big"><b>${msg}</b><p class="muted">請確認連結是否完整，或私訊我們詢問。</p></div>`;
 if(!t||!/^[a-z0-9]{10,40}$/.test(t))none('找不到這筆訂單');
 else{
-  const db=getFirestore(initializeApp(window.FIREBASE_CONFIG));
+  let LP=false;try{LP=localStorage.getItem('fs_lp')==='1'}catch(e){}
+  const db=initializeFirestore(initializeApp(window.FIREBASE_CONFIG),LP?{experimentalForceLongPolling:true}:{experimentalAutoDetectLongPolling:true});
+  setTimeout(()=>{if(/讀取中/.test(M.textContent)&&!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}location.reload()}},8000);
   onSnapshot(doc(db,'public',t),s=>{
     if(!s.exists())return none('找不到這筆訂單');
     const d=s.data(),ST=['已確認','已付款','已出貨'],SL={'已付款':'已下單'},si=ST.indexOf(d.st);

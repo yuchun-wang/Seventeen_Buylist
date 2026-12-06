@@ -132,7 +132,7 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,FieldPath,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,FieldPath,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const FIREBASE_CONFIG=window.FIREBASE_CONFIG;
 if(!FIREBASE_CONFIG){document.getElementById("stat").textContent="還沒設定 Firebase。";throw new Error("no config")}
 {
@@ -486,7 +486,9 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hi
 
 go();
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app);
-const fs=getFirestore(app);
+let LP=false;try{LP=localStorage.getItem('fs_lp')==='1'}catch(e){}
+// 有些手機網路擋即時連線，連不上時自動改用相容模式
+const fs=initializeFirestore(app,LP?{experimentalForceLongPolling:true}:{experimentalAutoDetectLongPolling:true});
 const flat=d=>{const a=[];for(const[k,v]of Object.entries(d)){if(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length)for(const[k2,v2]of Object.entries(v))a.push(new FieldPath(k,k2),v2);else a.push(new FieldPath(k),v)}return a};
 const wrapQ=s=>({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata});
 let pendN=0,wlog=[],tripped=false;
@@ -529,7 +531,7 @@ onAuthStateChanged(auth,user=>{
   if(!user)return loginView();
   $('#who').innerHTML=` ・ ${esc(user.email)} <button id="logout" style="min-height:30px;padding:0 10px;margin-left:6px;font-size:13px;color:inherit;background:transparent;border-color:rgb(255 255 255/.5)">登出</button>`;
   db=fdb;$('#stat').textContent='載入中…';
-  const timer=setTimeout(()=>{if(!got.o)$('#stat').textContent='資料庫還連不上，請確認網路。'},10000);
+  const timer=setTimeout(()=>{if(got.o)return;if(!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}$('#stat').textContent='連線較慢，改用相容模式重新連線…';setTimeout(()=>location.reload(),800)}else $('#stat').textContent='資料庫還連不上，請確認網路，或截圖給 Ruby。'},8000);
   const err=er=>{clearTimeout(timer);if(er&&er.code==='permission-denied'){signOut(auth);loginView(user.email+' 這個帳號沒有權限，請換 Ruby 或 Hunghua 的 Google 帳號登入。')}else if(er&&er.code==='resource-exhausted')$('#stat').textContent='⚠️ 今天的免費額度用完了，暫時讀不到最新資料（台灣時間下午 4 點後恢復）';else $('#stat').textContent='資料讀取中斷，請重新整理頁面。（'+(er&&er.code||'')+'）'};
   unsubs=[
     db.collection('products').onSnapshot(s=>{products=s.docs.map(d=>({id:d.id,...d.data()}));got.p=true;onData()},err),
