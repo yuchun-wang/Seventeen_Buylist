@@ -405,7 +405,7 @@ addEventListener('beforeunload',e=>{if(pendN>0){e.preventDefault();e.returnValue
 addEventListener('hashchange',()=>{go();scrollTo(0,0)});
 let first=true;
 let renamed=false,zBusy=false;
-function migrateZhe(){if(zBusy||!db)return;const R=x=>typeof x==='string'?x.replace(/哲/g,'喆'):x,RK=o=>{const r={};for(const[k,v]of Object.entries(o||{})){const nk=R(k);r[nk]=(typeof v==='number'&&typeof r[nk]==='number')?r[nk]+v:v}return r};
+function migrateZhe(){if(tripped||zBusy||!db)return;const R=x=>typeof x==='string'?x.replace(/哲/g,'喆'):x,RK=o=>{const r={};for(const[k,v]of Object.entries(o||{})){const nk=R(k);r[nk]=(typeof v==='number'&&typeof r[nk]==='number')?r[nk]+v:v}return r};
      const has=o=>JSON.stringify(o||'').includes('哲'),ops=[];
      for(const p of products)if(has({v:p.variants,b:Object.keys(p.bought||{}),n:p.name})){const{id,...d}=p;ops.push(['set','products/'+id,{...d,name:R(d.name),variants:(d.variants||[]).map(R),bought:RK(d.bought)}])}
      for(const o of orders)if(has(o.items))ops.push(['update','orders/'+o.id,{items:o.items.map(it=>({...it,v:R(it.v)}))}]);
@@ -414,7 +414,7 @@ function migrateZhe(){if(zBusy||!db)return;const R=x=>typeof x==='string'?x.repl
      if(ops.length){zBusy=true;db.ops(ops).then(()=>toast('已把「哲」全部改成「喆」')).catch(fail).finally(()=>setTimeout(()=>zBusy=false,1500))}}
 function onData(){
   if(!got.p||!got.o)return;syncPub();migrateZhe();
-  if(!renamed&&db){renamed=true;for(const p of products)if(/坐娃|零錢包/.test(p.name||'')&&p.off===undefined)db.doc('products/'+p.id).update({off:true}).catch(fail);for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}$('#stat').textContent='';
+  if(!renamed&&db){renamed=true;for(const p of products)if(/坐娃|零錢包/.test(p.name||'')&&p.off===undefined)db.doc('products/'+p.id).update({off:true}).catch(fail);for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}if(!/⚠️/.test($('#stat').textContent))$('#stat').textContent='';
   if(first){first=false;return render()}
   $('#ttl').textContent=cfg.title||'代購訂單';
   if(view==='new'){dupCheck();return}if(view==='setup')return;
@@ -486,15 +486,17 @@ const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app);
 const fs=getFirestore(app);
 const flat=d=>{const a=[];for(const[k,v]of Object.entries(d)){if(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length)for(const[k2,v2]of Object.entries(v))a.push(new FieldPath(k,k2),v2);else a.push(new FieldPath(k),v)}return a};
 const wrapQ=s=>({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata});
-let pendN=0;
-const watch=pr=>{pendN++;const t=setTimeout(()=>{$('#stat').textContent='⚠️ 改動還沒存到雲端，先不要關掉或重新整理頁面'},8000);
+let pendN=0,wlog=[],tripped=false;
+// 保險絲：這個分頁 5 分鐘內寫入超過 1000 次，就停掉所有自動寫入（正常使用遠低於此）
+const countW=n=>{const t=Date.now();for(let i=0;i<n;i++)wlog.push(t);wlog=wlog.filter(x=>t-x<300000);if(wlog.length>1000&&!tripped){tripped=true;$('#stat').textContent='⚠️ 偵測到異常大量寫入，已自動暫停背景同步。請截圖給 Ruby，重新整理頁面即可恢復。';console.error('write breaker tripped')}};
+const watch=pr=>{countW(1);pendN++;const t=setTimeout(()=>{$('#stat').textContent='⚠️ 改動還沒存到雲端，先不要關掉或重新整理頁面'},8000);
   return pr.then(r=>{clearTimeout(t);if(--pendN===0&&/還沒存到雲端/.test($('#stat').textContent))$('#stat').textContent='';return r},e=>{clearTimeout(t);pendN--;throw e})};
 const fdb={
   collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fs,p),{includeMetadataChanges:false},s=>n(wrapQ(s)),e),doc:()=>({id:doc(collection(fs,p)).id})}),
   doc:p=>{const r=doc(fs,...p.split('/'));return{set:(d,m)=>watch(m?setDoc(r,d,{merge:true}):setDoc(r,d)),update:d=>{const a=flat(d);return watch(updateDoc(r,a[0],a[1],...a.slice(2)))},delete:()=>watch(deleteDoc(r)),
     onSnapshot:(n,e)=>onSnapshot(r,s=>n({exists:s.exists(),data:()=>s.data()}),e)}},
   inc:n=>increment(n),
-  ops:async list=>{const b=writeBatch(fs);for(const[op,p,d]of list){const r=doc(fs,...p.split('/'));if(op==='set')b.set(r,d);else if(op==='delete')b.delete(r);else{const a=flat(d);b.update(r,a[0],a[1],...a.slice(2))}}await watch(b.commit())},
+  ops:async list=>{countW(list.length);const b=writeBatch(fs);for(const[op,p,d]of list){const r=doc(fs,...p.split('/'));if(op==='set')b.set(r,d);else if(op==='delete')b.delete(r);else{const a=flat(d);b.update(r,a[0],a[1],...a.slice(2))}}await watch(b.commit())},
   batch:async items=>{const b=writeBatch(fs);for(const[p,d]of items)b.set(doc(fs,...p.split('/')),d);await b.commit()}
 };
 let unsubs=[],legacyDone=false,pubs={},pubGot=false,pubTimer=null;
@@ -505,7 +507,7 @@ function pubPayload(o,A){const I=info(o,A);
     lines:I.lines.filter(l=>l.r.s!=='x').map(l=>({n:(prod(l.it.p)||{}).name||'?',v:vname(l.it.v)||'',q:l.r.n,g:Math.min(l.r.g,l.r.n),s:l.r.s,p:l.pr||0})),
     amt:I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due)}}
 function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(async()=>{
-  if(!db||!pubGot||!got.p||!got.o)return;const A=alloc(),ops=[],live=new Set();
+  if(tripped||!db||!pubGot||!got.p||!got.o)return;const A=alloc(),ops=[],live=new Set();
   for(const o of orders){if(o.personal)continue;let t=o.pub;if(!t){t=rid();ops.push(['update','orders/'+o.id,{pub:t}])}live.add(t);
     const d=pubPayload(o,A),old=pubs[t];if(!old||stab(old)!==stab(d))ops.push(['set','public/'+t,{...d,up:Date.now()}])}
   for(const t in pubs)if(!live.has(t))ops.push(['delete','public/'+t]);
