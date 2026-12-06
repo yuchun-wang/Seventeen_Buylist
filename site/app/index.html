@@ -370,7 +370,8 @@ async function save(){
   if(!d.customer)return toast('請填客人帳號');
   if(saving)return;const isNew=!d.id;if(!d.newId)d.newId=db.collection('orders').doc().id;const id=d.id||d.newId;
   if(d.id){const o0=orders.find(o=>o.id===d.id);if(o0)d.items=queueAddons(o0.items,d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})))}
-  const body={customer:d.customer,channel:d.channel,status:d.status,note:d.note.trim(),items:d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})),seq:d.seq??Math.max(0,...orders.map(o=>o.seq||0))+1,createdAt:d.createdAt||Date.now(),packed:!!d.packed,personal:!!d.personal};
+  const body={customer:d.customer,channel:d.channel,status:d.status,note:(d.note||'').trim(),items:d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})),seq:d.seq??Math.max(0,...orders.map(o=>o.seq||0))+1,createdAt:d.createdAt||Date.now(),packed:!!d.packed,personal:!!d.personal};
+  if(!isNew){const o0=orders.find(o=>o.id===id);if(o0){const{id:_i,...keep}=o0;Object.assign(body,{...keep,...body})}}
   saving=true;setTimeout(()=>saving=false,1500);
   db.doc('orders/'+id).set(body).catch(fail);
   draft=null;toast(isNew?'已新增':'已儲存');location.hash='orders';
@@ -419,12 +420,18 @@ addEventListener('beforeunload',e=>{if(pendN>0){e.preventDefault();e.returnValue
 addEventListener('hashchange',()=>{go();scrollTo(0,0)});
 let first=true;
 let renamed=false,zBusy=false;
+// 已經傳給客人的追蹤連結：如果訂單的連結被換掉了，就換回原本那一個
+const SENT_LINKS=Object.fromEntries('zyghk_0204=5dkqr635aihdavwd5a mandy__0829=tytyagcrmb5rnu77sk _chy92_=mz9frtan8k68y7ggxg evachang_0217_=nktzjvyxjds9qfhyae qazwsxedc.717=wujyajuexfjtfdydp6 a_dino.a_day=rkreg9x3wkezypk5gf ars_st.yoon=fhihq2nmx5hpwqayy6 eio_.3=nmnwx99xhr49hwvai5 s1997_12.20=uj583myq7wh89kfgqd scmkwlmn=n8nuzyhndy9w9m4mq9 26unxys=se8ubgkg3aifts99kd yiiiii_0206=6hfpy6hr7fk28fck4e yihsuan0708=88zq5yx3v2t9t3m9hk poya____=wcr24nch2kbsqv8zg4 oolin0401=7mtn9xw94wh35ji3bd svt_jhhj95=56iq9c2hdp6n5ryejf km9cai_=6xu5jaec7h66t8rg7r tsai.ii=kufpf29b98p6d3asez aqwert_a1z2=hqx74q2xygv8rzbciy kqqq_0530=mughrvbecdq7fq5bk2 qazoo00=5r4ze8auvu2ewjs6s3 chchch111000=qzr5wfxzwmhwamru4q carriverse.___=hn547swfkapsyvxdr7 boo_se.tt=z6u8p4qb5bify8wtsm xxrong_114=3wwxv4bvw2hp2rwtb4 shufenwei=aqvhtbxzcrbrk2ivzu iillbyoo_n=vvmqvevjqeizidw2gm ww1113_=t2qanpsmcbhdtnp8uu capekuma=yxkuvvfghza4jxfx7g lego__1999=4c3tm6teik69e3cutf __ld.3=d4yqne8fgvpinwak4e fighting_elf=gagfpxb7jjz9ivgkrk washua1230__=5p3x54ja6aiijurvjc zhen_gem0603=6ku98tj9jyuf74v9un dkbaobao=m2mah6jmre43qsvmea shushu_shua1230=wn4xdvs8p8fur4etcp l1b6yy999=i38knyky63sqdcbzin vvei_3=2r4zamtrug8i4a758z lucylin683=bzaku7a5gt8x9d8ng8 kstar_6180=qsv3bdfc7jkya52q46 eehalowww=z8jftdjyqz7pvdgw9p chenyunyun._.0515=vgmjydk6v6rjnd3n35 hsiuchiatseng=b76x6txmv8krigrvwt evolymrof_kjy=s87c5qpe9tsbkpztq9 eric05052020=ev64pwpahrgnw89ud8 salanghae0324=wjyfqet6ihnsh4itu7 xiaoguigui08=vyavs7ke58dibx6ke4 g02u1413=jxf79m7ktnmcyfdn3y kaoruu0312=3b3w7tjanrj6ewdeni pian___0724=aa8vpyp3aj2shnfhvj ireneloves__=rjjhfs898jqkgp8ecn chenhsinmiao=sfn8mf65n6v282zz9p shih_129=g9z3z9fagn3kqcxy3z yuy_217_=5g33p6ce2rt387ieyg _hsuan1996=fcykjqtiquqn77crfx nnwonwoo=4s5yyecpm3avh9n6g7 freyja_0808=9yd487z9prv5h7f9y6 jsdi.no=bz3ekvhr87k8v7fcug chen.155=7m8r48cqi7ybehwnrc hsuanmie=mcnmswehv5n6qy7bap abc771539=tzq227s462qbu5uu3d ssuwing6565=yhghh2varnjub7dtpf rennie_0428=2wfwjsnpgdb8imzug8 as301719996=uiqxdnnrzugduy7evj b_by_.boo=cyxz29wevnkfxdvsjb penguin11055=eac6ew5qn8f6dmwv5h nice2meet9yu_0406=2qarzs7wih9wmvy8e3 y_.chiiiiii=h5xmuqk4yc63tr3gnb 007_day_by_day=ueb56unk4smishx538 tamtam_0615__=ttynn9ct4s6tbfre9e janet.kuo77=fw3eszk7mp8a95hu9d carolwu231=6jr2xnzugmkaxm2ard hanihae_ww=yfmuh8fiekf6gv6fqd'.split(' ').map(x=>x.split('=')));let linksFixed=false;
+function fixLinks(){if(linksFixed||tripped||!db||!pubGot)return;linksFixed=true;const ops=[];
+  for(const [c,t] of Object.entries(SENT_LINKS)){const os=orders.filter(o=>o.customer===c&&o.status!=='取消');if(os.length!==1)continue;const o=os[0];
+    if(o.pub!==t&&!orders.some(x=>x.pub===t)){ops.push(['update','orders/'+o.id,{pub:t}])}}
+  if(ops.length)db.ops(ops).catch(fail)}
 let arsFixed=false;
 function fixArs(){if(arsFixed||tripped||!db)return;const o=orders.find(x=>x.customer==='ars_st.yoon');if(!o)return;arsFixed=true;
   const pads=(o.items||[]).filter(i=>i.p==='pad'&&i.seq==null),tot=pads.reduce((a,i)=>a+(i.q||1),0);if(tot<2)return;
   const rest=(o.items||[]).filter(i=>!(i.p==='pad'&&i.seq==null));
   db.doc('orders/'+o.id).update({items:[...rest,{p:'pad',v:'_',q:1},{p:'pad',v:'_',q:tot-1,seq:nextSeq()}]}).catch(fail)}
-function migrateZhe(){if(tripped||zBusy||!db)return;fixArs();const R=x=>typeof x==='string'?x.replace(/哲/g,'喆'):x,RK=o=>{const r={};for(const[k,v]of Object.entries(o||{})){const nk=R(k);r[nk]=(typeof v==='number'&&typeof r[nk]==='number')?r[nk]+v:v}return r};
+function migrateZhe(){if(tripped||zBusy||!db)return;fixArs();fixLinks();const R=x=>typeof x==='string'?x.replace(/哲/g,'喆'):x,RK=o=>{const r={};for(const[k,v]of Object.entries(o||{})){const nk=R(k);r[nk]=(typeof v==='number'&&typeof r[nk]==='number')?r[nk]+v:v}return r};
      const has=o=>JSON.stringify(o||'').includes('哲'),ops=[];
      for(const p of products)if(has({v:p.variants,b:Object.keys(p.bought||{}),n:p.name})){const{id,...d}=p;ops.push(['set','products/'+id,{...d,name:R(d.name),variants:(d.variants||[]).map(R),bought:RK(d.bought)}])}
      for(const o of orders)if(has(o.items))ops.push(['update','orders/'+o.id,{items:o.items.map(it=>({...it,v:R(it.v)}))}]);
@@ -529,9 +536,10 @@ function pubPayload(o,A){const I=info(o,A);
     amt:I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due)}}
 function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(async()=>{
   if(tripped||!db||!pubGot||!got.p||!got.o)return;const A=alloc(),ops=[],live=new Set();
-  for(const o of orders){if(o.personal)continue;let t=o.pub;if(!t){t=rid();ops.push(['update','orders/'+o.id,{pub:t}])}live.add(t);
+  const byOid={};for(const t in pubs)if(pubs[t]&&pubs[t].oid)byOid[pubs[t].oid]=t;const oids=new Set(orders.map(o=>o.id));
+  for(const o of orders){if(o.personal)continue;let t=o.pub;if(!t){t=byOid[o.id]||rid();ops.push(['update','orders/'+o.id,{pub:t}])}live.add(t);
     const d=pubPayload(o,A),old=pubs[t];if(!old||stab(old)!==stab(d))ops.push(['set','public/'+t,{...d,up:Date.now()}])}
-  for(const t in pubs)if(!live.has(t))ops.push(['delete','public/'+t]);
+  for(const t in pubs){if(live.has(t))continue;const ow=pubs[t]&&orders.find(o=>o.id===pubs[t].oid);if(ow&&!ow.personal&&!ow.pub)continue;ops.push(['delete','public/'+t])}
   try{for(let i=0;i<ops.length;i+=400)await db.ops(ops.slice(i,i+400))}catch(er){console.warn('public sync',er)}
 },2500)}
 function loginView(msg){
