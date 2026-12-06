@@ -578,7 +578,7 @@ let unsubs=[],legacyDone=false,pubs={},pubGot=false,pubTimer=null;
 const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>k!=='up').map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v??null);
 const rid=()=>{const a=crypto.getRandomValues(new Uint8Array(18));return [...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
 function pubPayload(o,A){const I=info(o,A);
-  return{v:2,t:cfg.title||'',nt:cfg.notice||'',c:o.customer||'',st:o.status||'',oid:o.id,
+  return{v:2,c:o.customer||'',st:o.status||'',oid:o.id,
     lines:I.lines.filter(l=>l.r.s!=='x').map(l=>({n:(prod(l.it.p)||{}).name||'?',v:vname(l.it.v)||'',q:l.r.n,g:Math.min(l.r.g,l.r.n),s:l.r.s,p:l.pr||0})),
     amt:I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due)}}
 function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(async()=>{
@@ -588,6 +588,7 @@ function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(async()=>{
     const d=pubPayload(o,A),old=pubs[t];if(!old||stab(old)!==stab(d))ops.push(['set','public/'+t,{...d,up:Date.now()}])}
   const cat={v:2,kind:'catalog',open:!!cfg.orderOpen,title:cfg.title||'',notice:cfg.orderNotice||'',dm:cfg.dmHandle||'',limit:Number(cfg.orderLimit)||0,
     products:sortedP().filter(p=>p.web&&!p.off&&!p.done&&p.twd>0).map(p=>{const all=(p.variants||[]).length?p.variants:['_'],w=(p.webVariants||[]).filter(v=>all.includes(v));return{id:p.id,name:p.name,twd:p.twd,variants:w.length?w:all}})};
+  const site={v:2,kind:'site',t:cfg.title||'',nt:cfg.notice||''};live.add('site');if(!pubs.site||stab(pubs.site)!==stab(site))ops.push(['set','public/site',{...site,up:Date.now()}]);
   live.add('catalog');if(!pubs.catalog||stab(pubs.catalog)!==stab(cat))ops.push(['set','public/catalog',{...cat,up:Date.now()}]);
   for(const t in pubs){if(live.has(t))continue;const ow=pubs[t]&&orders.find(o=>o.id===pubs[t].oid);if(ow&&!ow.personal&&!ow.pub)continue;ops.push(['delete','public/'+t])}
   try{for(let i=0;i<ops.length;i+=400)await db.ops(ops.slice(i,i+400))}catch(er){console.warn('public sync',er)}

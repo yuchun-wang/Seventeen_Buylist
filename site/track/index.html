@@ -25,7 +25,7 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 <script src="/app/config.js"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {initializeFirestore,doc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,doc,onSnapshot,getDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const M=document.getElementById('m'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const nt=n=>'NT$'+Number(n).toLocaleString();
 const t=new URLSearchParams(location.search).get('t');
@@ -35,9 +35,9 @@ else{
   let LP=false;try{LP=localStorage.getItem('fs_lp')==='1'}catch(e){}
   const db=initializeFirestore(initializeApp(window.FIREBASE_CONFIG),LP?{experimentalForceLongPolling:true}:{experimentalAutoDetectLongPolling:true});
   setTimeout(()=>{if(/讀取中/.test(M.textContent)&&!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}location.reload()}},8000);
-  onSnapshot(doc(db,'public',t),s=>{
-    if(!s.exists())return none('找不到這筆訂單');
-    const d=s.data(),ST=['已確認','已付款','已出貨'],SL={'已付款':'已下單'},si=ST.indexOf(d.st);
+  let site={};getDoc(doc(db,'public','site')).then(x=>{if(x.exists()){site=x.data();if(last)draw(last)}}).catch(()=>{});let last=null;
+  const draw=d0=>{const d={t:site.t,nt:site.nt,...d0};last=d0;
+    const ST=['已確認','已付款','已出貨'],SL={'已付款':'已下單'},si=ST.indexOf(d.st);
     if(d.t){document.getElementById('t').textContent=d.t;document.title=d.t+'・訂單進度'}
     const lab=l=>l.s==='x'?'取消':l.g>=l.q?'已買到':l.s==='fail'?'沒買到':l.s==='part'?`買到 ${l.g}/${l.q}`:l.s==='tbd'?(l.g?`已先買 ${l.g}・待確認`:'待確認'):l.g?`已買 ${l.g}/${l.q}`:'等待採購';
     const cls=l=>l.g>=l.q?'got':(l.s==='fail'||l.s==='part')?'fail':'';
@@ -48,7 +48,8 @@ else{
       <ul>${d.lines.map(l=>`<li><span>${esc(l.n)}${l.v?' '+esc(l.v):''}<span class="pr">${l.p?`${nt(l.p)} × ${l.q}${l.q>1?` = ${nt(l.p*l.q)}`:''}`:l.p===0?'價格待定':''}</span></span><span class="tag ${cls(l)}">${lab(l)}</span></li>`).join('')||'<li class="muted">還沒有商品</li>'}</ul></div>
       <div class="card"><div class="amt"><span>${/^應收/.test(d.amt)?'應付金額':'預估金額'}</span><span>${esc(d.amt.replace(/^(應收|預估) /,''))}</span></div><p class="muted" style="margin:6px 0 0">${/^應收/.test(d.amt)?'只算已經買到的商品。':'目前照全部商品計算，最後只收買到的部分。'}</p></div>
       <p class="muted" style="text-align:center">更新時間 ${new Date(d.up||Date.now()).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</p>`;
-  },()=>none('目前看不到這筆訂單'));
+  };
+  onSnapshot(doc(db,'public',t),s=>{if(!s.exists())return none('找不到這筆訂單');draw(s.data())},()=>none('目前看不到這筆訂單'));
 }
 </script>
 </body></html>
