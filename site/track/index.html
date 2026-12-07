@@ -43,13 +43,17 @@ else{
   setTimeout(()=>{if(/讀取中/.test(M.textContent)&&!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}location.reload()}},8000);
   let site={};getDoc(doc(db,'public','site')).then(x=>{if(x.exists()){site=x.data();if(last)draw(last)}}).catch(()=>{});let last=null;
   const draw=d0=>{const d={t:site.t,nt:site.nt,...d0};last=d0;
-    const ST=['已確認','已付款','已出貨'],SL={'已付款':'已下單'},si=ST.indexOf(d.st);
+    const lv=d.lines.filter(l=>l.s!=='x'),bg=lv.reduce((a,l)=>a+Math.min(l.g,l.q),0),bq=lv.reduce((a,l)=>a+l.q,0);
+    const bdone=lv.length>0&&lv.every(l=>l.g>=l.q||l.s==='fail'||l.s==='part');
+    const conf=['已確認','已付款','已出貨'].includes(d.st),paid=['已付款','已出貨'].includes(d.st),ship=d.st==='已出貨';
+    const STEPS=[['已確認',conf],[paid||bdone?'採購完成':conf&&bg?`採購中 ${bg}/${bq}`:'採購完成',paid||bdone],['賣貨便已下單',paid],['已出貨',ship]];
+    const stl=d.st==='已付款'?'賣貨便已下單':d.st==='已確認'?(bdone?'採購完成':bg?'採購中':'已確認'):(d.st==='待報價'||d.st==='已報價')?'確認中':d.st;
     if(d.t){document.getElementById('t').textContent=d.t;document.title=d.t+'・訂單進度'}
     const lab=l=>l.s==='x'?'取消':l.g>=l.q?'已買到':l.s==='fail'?'沒買到':l.s==='part'?`買到 ${l.g}/${l.q}`:l.s==='tbd'?(l.g?`已先買 ${l.g}・待確認`:'待確認'):l.g?`已買 ${l.g}/${l.q}`:'等待採購';
     const cls=l=>l.g>=l.q?'got':(l.s==='fail'||l.s==='part')?'fail':'';
     const got=d.lines.reduce((a,l)=>a+l.g,0),all=d.lines.reduce((a,l)=>a+l.q,0);
-    M.innerHTML=(d.nt?`<div class="card notice"><b>📢 公告</b><p>${esc(d.nt).replace(/\n/g,'<br>')}</p></div>`:'')+`<div class="card"><div class="who">@${esc(d.c)}</div><div class="muted">訂單狀態：<b style="color:var(--ink)">${esc(SL[d.st]||d.st)}</b></div>
-      ${d.st==='取消'?'<div class="cancel">這筆訂單已取消</div>':`<div class="steps">${['接單','已確認','已下單','已出貨'].map((x,i)=>`<div class="${i<=si+1?'on':''}"><i></i>${x}</div>`).join('')}</div>`}</div>
+    M.innerHTML=(d.nt?`<div class="card notice"><b>📢 公告</b><p>${esc(d.nt).replace(/\n/g,'<br>')}</p></div>`:'')+`<div class="card"><div class="who">@${esc(d.c)}</div><div class="muted">訂單狀態：<b style="color:var(--ink)">${esc(stl)}</b></div>
+      ${d.st==='取消'?'<div class="cancel">這筆訂單已取消</div>':`<div class="steps">${STEPS.map(([x,on])=>`<div class="${on?'on':''}"><i></i>${x}</div>`).join('')}</div>`}</div>
       <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b>商品</b><span class="muted">已買到 ${got} / ${all}</span></div>
       <ul>${d.lines.map(l=>`<li><span>${esc(l.n)}${l.v?' '+esc(l.v):''}<span class="pr">${l.p?`${nt(l.p)} × ${l.q}${l.q>1?` = ${nt(l.p*l.q)}`:''}`:l.p===0?'價格待定':''}</span></span><span class="tag ${cls(l)}">${lab(l)}</span></li>`).join('')||'<li class="muted">還沒有商品</li>'}</ul></div>
       <div class="card"><div class="amt"><span>${/^應收/.test(d.amt)?'應付金額':'預估金額'}</span><span>${esc(d.amt.replace(/^(應收|預估) /,''))}</span></div><p class="muted" style="margin:6px 0 0">${/^應收/.test(d.amt)?'只算已經買到的商品。':'目前照全部商品計算，最後只收買到的部分。'}</p></div>

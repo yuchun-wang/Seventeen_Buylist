@@ -55,6 +55,7 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 .alert{background:var(--rosebg);border:2px dashed var(--pink2);border-radius:14px;padding:9px 12px;font-size:14px;color:#8F3D5C;margin:12px 0;text-align:left;line-height:1.55}
 .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.btns>*{flex:1;min-width:130px}
 a.pri{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+#toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);background:var(--title);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:20;max-width:86vw;text-align:center}#toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 <link rel="stylesheet" href="/theme.css"></head><body>
 <header><img class="ill" src="/deco.svg" alt=""><div><h1 id="t">代購下單</h1><p id="sub">選好商品送出，再私訊代碼給我們就完成囉 ♡</p></div></header>
@@ -76,7 +77,8 @@ const fail=msg=>M.innerHTML=`<div class="card big"><b>${esc(msg)}</b><p class="m
 const rid=new URLSearchParams(location.search).get('r');
 let cat=null,cart={},sending=false;
 const name=(p,v)=>p.name+(v&&v!=='_'?' '+v:'');
-const FLOW=[['選商品'],['填帳號'],['私訊代碼','一定要！'],['確認成功']];
+const MAXT=20;
+const FLOW=[['選商品'],['填 Threads<br>帳號'],['私訊代碼','一定要！'],['確認成功']];
 const flow=cur=>`<ol class="flow" aria-label="下單流程，目前第 ${cur} 步">${FLOW.map(([t,k],i)=>{const n=i+1,c=(n<cur||cur===5)?'done':n===cur?'cur':'';return `<li class="${c}${k?' key':''}"${n===cur?' aria-current="step"':''}>${k?'<span class="star" aria-hidden="true">★</span>':''}<div class="d">${c==='done'?'✓':n}</div>${t}${k?`<b>${k}</b>`:''}</li>`}).join('')}</ol>`;
 const dmUrl=dm=>'https://www.threads.com/@'+encodeURIComponent(dm);
 const dmBtn=()=>{const dm=cat&&cat.dm;return dm?`<a class="dm" href="${dmUrl(dm)}" target="_blank" rel="noopener"><span class="ic" aria-hidden="true">@</span><span class="t"><b>有問題？私訊我</b><br>Threads @${esc(dm)}</span><span class="go" aria-hidden="true">›</span></a>`:''};
@@ -148,10 +150,11 @@ function vStatus(id){
 }
 function myList(cur){const ids=mine().filter(x=>x!==cur);return ids.length?`<div class="mine">🔎 你在這支手機送出過的申請：<br>${ids.map((x,i)=>`<a href="?r=${encodeURIComponent(x)}">第 ${ids.length-i} 筆 ›</a>`).join('')}</div>`:''}
 function mineCard(cur){const l=myList(cur),d=dmBtn();return l||d?`<div class="card">${d}${l}</div>`:''}
+function toast(m){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.append(t)}t.textContent=m;t.className='show';clearTimeout(toast.h);toast.h=setTimeout(()=>t.className='',2600)}
 function hd(t,p){$('#t').textContent=t;$('#sub').textContent=p}
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.k){const k=b.dataset.k,n=Math.max(0,(cart[k]||0)+Number(b.dataset.d));const lim=cat.limit||0;cart[k]=lim?Math.min(lim,n):Math.min(20,n);const y=scrollY;vPick();scrollTo(0,y);return}
+  if(b.dataset.k){const k=b.dataset.k,d=Number(b.dataset.d),n=Math.max(0,(cart[k]||0)+d);if(d>0&&Object.values(cart).reduce((a,x)=>a+x,0)>=MAXT)return toast(`一筆最多 ${MAXT} 件，想買更多請私訊我們 ♡`);const lim=cat.limit||0;cart[k]=lim?Math.min(lim,n):Math.min(20,n);const y=scrollY;vPick();scrollTo(0,y);return}
   if(b.id==='next'){vForm();scrollTo(0,0);return}
   if(b.id==='back'){vPick();return}
   if(b.id==='send'){send();return}
