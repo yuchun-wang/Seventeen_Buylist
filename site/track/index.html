@@ -41,8 +41,9 @@ else{
   let LP=false;try{LP=localStorage.getItem('fs_lp')==='1'}catch(e){}
   const db=initializeFirestore(initializeApp(window.FIREBASE_CONFIG),LP?{experimentalForceLongPolling:true}:{experimentalAutoDetectLongPolling:true});
   setTimeout(()=>{if(/讀取中/.test(M.textContent)&&!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}location.reload()}},8000);
-  let site={};getDoc(doc(db,'public','site')).then(x=>{if(x.exists()){site=x.data();if(last)draw(last)}}).catch(()=>{});let last=null;
-  const draw=d0=>{const d={t:site.t,nt:site.nt,...d0};last=d0;
+  let site={},siteFor=null,last=null;
+  const draw=d0=>{if(siteFor!==(d0.cid||'')){siteFor=d0.cid||'';getDoc(doc(db,'public',d0.cid?'site_'+d0.cid:'site')).then(x=>{if(x.exists()){site=x.data();if(last)draw(last)}}).catch(()=>{})}
+    const d={t:site.t,nt:site.nt,...d0};last=d0;
     const lv=d.lines.filter(l=>l.s!=='x'),bg=lv.reduce((a,l)=>a+Math.min(l.g,l.q),0),bq=lv.reduce((a,l)=>a+l.q,0);
     const bdone=lv.length>0&&lv.every(l=>l.g>=l.q||l.s==='fail'||l.s==='part');
     const conf=['已確認','已付款','已出貨'].includes(d.st),paid=['已付款','已出貨'].includes(d.st),ship=d.st==='已出貨';

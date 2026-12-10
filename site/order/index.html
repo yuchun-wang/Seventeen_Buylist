@@ -75,7 +75,8 @@ const mine=()=>{try{return JSON.parse(localStorage.getItem('my_reqs')||'[]')}cat
 const remember=id=>{try{localStorage.setItem('my_reqs',JSON.stringify([id,...mine().filter(x=>x!==id)].slice(0,10)))}catch(e){}};
 const fail=msg=>M.innerHTML=`<div class="card big"><b>${esc(msg)}</b><p class="muted">請稍後再試，或直接私訊我們下單。</p></div>`;
 const rid=new URLSearchParams(location.search).get('r');
-let cat=null,cart={},sending=false;
+let cat=null,cart={},sending=false,CID='',camps=[];
+const LEGACY='c202612';
 const name=(p,v)=>p.name+(v&&v!=='_'?' '+v:'');
 const MAXT=20;
 const FLOW=[['選商品'],['填 Threads<br>帳號'],['私訊代碼','一定要！'],['確認成功']];
@@ -83,8 +84,20 @@ const flow=cur=>`<ol class="flow" aria-label="下單流程，目前第 ${cur} �
 const dmUrl=dm=>'https://www.threads.com/@'+encodeURIComponent(dm);
 const dmBtn=()=>{const dm=cat&&cat.dm;return dm?`<a class="dm" href="${dmUrl(dm)}" target="_blank" rel="noopener"><span class="ic" aria-hidden="true">@</span><span class="t"><b>有問題？私訊我</b><br>Threads @${esc(dm)}</span><span class="go" aria-hidden="true">›</span></a>`:''};
 
-async function loadCat(){
-  try{const s=await getDoc(doc(db,'public','catalog'));if(!s.exists())return null;return s.data()}catch(e){return null}
+async function loadCat(id){
+  try{const s=await getDoc(doc(db,'public','cat_'+id));if(!s.exists())return null;return s.data()}catch(e){return null}
+}
+async function loadIndex(){try{const s=await getDoc(doc(db,'public','campaigns'));return s.exists()?(s.data().list||[]):[]}catch(e){return null}}
+function vChoose(){
+  $('#bar').hidden=true;hd('代購下單','先選你要下單的檔期 ♡');
+  M.innerHTML=`<div class="card"><h2>現在開放下單的檔期</h2>${camps.map(c=>`<button class="pri camp" data-camp="${esc(c.id)}" style="width:100%;margin-top:10px">${esc(c.title||'檔期')} ›</button>`).join('')}${myList()}</div>`;
+}
+async function enter(id){
+  CID=id;cart={};M.innerHTML='<p class="muted" style="text-align:center">讀取中…</p>';cat=await loadCat(id);head();
+  if(!cat)return fail('下單頁暫時打不開');
+  if(!cat.open)return M.innerHTML=`<div class="card big"><b>這個檔期目前沒有開放網站下單</b><p class="muted">有需要的話請直接私訊我們。</p>${dmBtn()}${myList()}</div>`;
+  if(!cat.products.length)return M.innerHTML=`<div class="card big"><b>目前沒有可以下單的商品</b></div>`;
+  vPick();scrollTo(0,0);
 }
 function head(){if(cat&&cat.title){$('#t').textContent=cat.title;document.title=cat.title+'・下單'}}
 
@@ -92,7 +105,7 @@ function head(){if(cat&&cat.title){$('#t').textContent=cat.title;document.title=
 function vPick(){
   head();$('#bar').hidden=false;
   const lim=cat.limit||0;
-  M.innerHTML=flow(1)+`<div class="card notice"><b>📢 下單須知</b>${cat.notice?`<p>${esc(cat.notice)}</p>`:''}${dmBtn()}${myList()}</div>`+
+  M.innerHTML=(camps.length>1?`<p style="margin:0 0 8px"><button class="ghost" id="chg">← 換一個檔期</button></p>`:'')+flow(1)+`<div class="card notice"><b>📢 下單須知</b>${cat.notice?`<p>${esc(cat.notice)}</p>`:''}${dmBtn()}${myList()}</div>`+
     cat.products.map(p=>`<div class="card"><h2>${esc(p.name)} <span class="price">${nt(p.twd)}／個</span></h2>
       ${p.variants.map(v=>{const k=p.id+'|'+v,n=cart[k]||0;return `<div class="vrow${n?' on':''}"><b>${v==='_'?'數量':esc(v)}</b><div class="step"><button data-d="-1" data-k="${esc(k)}" aria-label="${esc(name(p,v))} 減一">−</button><span>${n}</span><button data-d="1" data-k="${esc(k)}" aria-label="${esc(name(p,v))} 加一"${lim&&n>=lim?' disabled':''}>＋</button></div></div>`}).join('')}
       ${lim?`<p class="muted" style="margin:6px 0 0">每款最多 ${lim} 個</p>`:''}</div>`).join('');
@@ -122,15 +135,16 @@ async function send(){
   sending=true;$('#send').disabled=true;$('#send').textContent='送出中…';
   const code=Array.from(crypto.getRandomValues(new Uint8Array(4)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');
   try{
-    const ref=await Promise.race([addDoc(collection(db,'requests'),{v:2,handle:h,items,note,code,status:'pending',createdAt:serverTimestamp()}),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),15000))]);
+    const ref=await Promise.race([addDoc(collection(db,'requests'),{v:2,c:CID,handle:h,items,note,code,status:'pending',createdAt:serverTimestamp()}),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),15000))]);
     remember(ref.id);cart={};sessionStorage.removeItem('n');location.replace('?r='+ref.id);
   }catch(e){sending=false;vForm(e.message==='timeout'?'網路好像不太穩，請再按一次送出':'送出失敗，請稍後再試或直接私訊我們')}
 }
 
 /* ---------- 申請狀態 ---------- */
 function vStatus(id){
-  onSnapshot(doc(db,'requests',id),s=>{
+  onSnapshot(doc(db,'requests',id),async s=>{
     if(!s.exists())return fail('找不到這筆申請');
+    if(!cat){cat=await loadCat(s.data().c||LEGACY);head()}
     const r=s.data(),L=(r.items||[]).map(it=>{const p=cat&&cat.products.find(x=>x.id===it.p);return{nm:p?name(p,it.v):'商品',n:it.q,pr:p?p.twd:0}}),t=L.reduce((a,x)=>a+x.n*x.pr,0);
     const items=`<ul>${L.map(x=>`<li><span>${esc(x.nm)} ×${x.n}</span><span>${x.pr?nt(x.n*x.pr):''}</span></li>`).join('')}</ul>${t?`<p style="text-align:right;margin:8px 0 0"><b>預估 ${nt(t)}</b></p>`:''}`;
     if(r.status==='pending'){const dm=(cat&&cat.dm)||'';
@@ -157,17 +171,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.k){const k=b.dataset.k,d=Number(b.dataset.d),n=Math.max(0,(cart[k]||0)+d);if(d>0&&Object.values(cart).reduce((a,x)=>a+x,0)>=MAXT)return toast(`一筆最多 ${MAXT} 件，想買更多請私訊我們 ♡`);const lim=cat.limit||0;cart[k]=lim?Math.min(lim,n):Math.min(20,n);const y=scrollY;vPick();scrollTo(0,y);return}
   if(b.id==='next'){vForm();scrollTo(0,0);return}
   if(b.id==='back'){vPick();return}
+  if(b.dataset.camp){enter(b.dataset.camp);return}
+  if(b.id==='chg'){cart={};vChoose();scrollTo(0,0);return}
   if(b.id==='send'){send();return}
   if(b.id==='cp'){navigator.clipboard.writeText(b.dataset.c).then(()=>{b.textContent='已複製 ✓'},()=>{})}
 });
 
 (async()=>{
-  cat=await loadCat();head();
   if(rid){vStatus(rid);return}
-  if(!cat)return fail('下單頁暫時打不開');
-  if(!cat.open)return M.innerHTML=`<div class="card big"><b>目前沒有開放網站下單</b><p class="muted">有需要的話請直接私訊我們。</p>${dmBtn()}${myList()}</div>`;
-  if(!cat.products.length)return M.innerHTML=`<div class="card big"><b>目前沒有可以下單的商品</b></div>`;
-  vPick();
+  const idx=await loadIndex();if(idx===null)return fail('下單頁暫時打不開');
+  camps=idx;const want=new URLSearchParams(location.search).get('c');
+  if(want&&camps.some(c=>c.id===want))return enter(want);
+  if(!camps.length)return M.innerHTML=`<div class="card big"><b>目前沒有開放網站下單</b><p class="muted">有需要的話請直接私訊我們。</p>${myList()}</div>`;
+  if(camps.length===1)return enter(camps[0].id);
+  vChoose();
 })();
 </script>
 </body></html>

@@ -150,6 +150,8 @@ nav .n{background:var(--rose)!important}
 .sheet{background-color:var(--bg)}
 .ctr button{font-weight:700}
 .chip{border-radius:999px!important}
+nav[hidden]{display:none!important}
+.foot a.btn{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:2px solid var(--pen);border-radius:14px;box-shadow:2px 2px 0 var(--pen);background:#fff;color:var(--ink);text-decoration:none;font-size:14px;margin-left:6px;white-space:nowrap}
 </style>
 <main class="wrap"><div id="stat">載入中…</div><div id="view"></div></main>
 <div id="modal" hidden><div class="sheet"><b id="mt">複製訊息</b><div class="chips" id="mk" style="margin-top:10px"></div><textarea id="mtext"></textarea><div class="row" style="margin:0"><button class="pri" id="mcopy">複製</button><button id="mclose">關閉</button></div></div></div>
@@ -171,6 +173,12 @@ const FIRM=new Set(['已確認','已付款','已出貨']);
 const CH=['Threads','IG','IG小帳','賣貨便','KOCA','其他'];
 const V=$('#view');
 let db=null,products=[],orders=[],cfg={rate:4.3,payInfo:'',title:'',notice:'下一次採購是 12/10，商品預計 12 月底運回台灣。之後會提供 7-11 賣貨便連結給大家下單（貨到付款）。'};
+let allReqs=[];
+let CID='',CP='',CAMP=null,camps=[],campUnsub=null;
+const LEGACY='c202612',SCOPED=new Set(['orders','products','config','trips']);
+const sp=p=>SCOPED.has(p.split('/')[0])?CP+p:p;
+const TRK_DEF={full:'你訂的商品都買到了！\n可以用這個連結追蹤進度：\n{連結}',part:'今天有買到一部分，之後會再去買。\n可以用這個連結追蹤進度：\n{連結}',none:'不好意思，今天買不完，之後會再去買。\n可以用這個連結追蹤進度：\n{連結}'};
+const CFG_DEF={rate:4.3,payInfo:'',title:'',notice:''};
 let setDirty=false,reqs=[],reqArm='',oShown=[],got={p:false,o:false},view='',fst='all',fbuy='',q='',draft=null,mOrder=null,delArm=false,saving=false;
 const pend={},timers={},chains={};
 
@@ -244,6 +252,13 @@ function openMsg(o,kind){
   $('#mk').innerHTML=ks.map(([k,t])=>`<button class="chip${k===kind?' on':''}" data-mk="${k}">${t}</button>`).join('');
   $('#mtext').value=msg(o,kind);($('#trv')&&$('#trv').remove(),$('#modal').hidden=false);
 }
+function trkText(o){
+  const st=bstate(o,alloc())||'none',T={...TRK_DEF,...(cfg.trk||{})},u=new URL('/track/?t='+o.pub,location.href).href;
+  return String(T[st]||T.none).replace(/\{連結\}/g,u).replace(/\{帳號\}/g,'@'+o.customer).replace(/\{檔期\}/g,cfg.title||'');
+}
+function openTrk(o,title){
+  mOrder=null;$('#mt').textContent=title||'追蹤訊息給 @'+o.customer+'（可以先改再複製）';$('#mk').innerHTML='';$('#mtext').value=trkText(o);($('#trv')&&$('#trv').remove(),$('#modal').hidden=false);
+}
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast('已複製，可以貼到 Threads 了')}catch(e){const m=$('#mtext');m.focus();m.select();toast('請長按選取文字後複製')}}
 
 /* ---------- 採購 ---------- */
@@ -274,7 +289,7 @@ function vBuy(){
   <p class="lede">每趟採買從 0 開始記：買到一個按 ＋，也可以直接點數字輸入（例如照收據一次填 5）。買完按「這趟買完了」，數字會加進已買、記到採買紀錄，然後歸 0。</p>`;
   h+=secs||`<p class="empty">全部都買齊了 🎉</p>`;
   const stock=[];for(const p of sortedP())for(const k in A.left){const [pid,v]=k.split('|');if(pid===p.id&&A.left[k]>0)stock.push([p,v,A.left[k]])}
-  h+=`<section class="prod"><div class="ph"><b>庫存（買了還沒分給任何人）</b><span class="muted">共 ${stock.reduce((a,x)=>a+x[2],0)} 個</span></div>${stock.length?`<ul class="lines" style="padding:4px 14px">${stock.map(([p,v,n])=>`<li><span>${esc(p.name+(vname(v)?' '+v:''))}</span><em>×${n}</em></li>`).join('')}</ul><div style="padding:10px 14px;border-top:1px solid var(--line)"><button id="stockcopy">複製現貨清單（貼到 Threads 賣）</button></div>`:'<p class="muted" style="padding:0 14px">目前沒有多的。有人取消、或買超過訂單數，就會出現在這裡；之後新增的訂單會自動先從庫存分配。</p>'}</section>`;
+  h+=`<section class="prod"><div class="ph"><b>庫存（買了還沒分給任何人）</b><span class="muted">共 ${stock.reduce((a,x)=>a+x[2],0)} 個</span></div>${stock.length?`<ul class="lines" style="padding:4px 14px">${stock.map(([p,v,n])=>`<li><span>${esc(p.name+(vname(v)?' '+v:''))}</span><em>×${n}</em></li>`).join('')}</ul>`:'<p class="muted" style="padding:0 14px">目前沒有多的。有人取消、或買超過訂單數，就會出現在這裡；之後新增的訂單會自動先從庫存分配。</p>'}</section>`;
   h+=`<div class="spend"><span>現場已花 <b>HK$${spendH.toLocaleString()}</b></span><span class="muted">約 ${money(spendH*(cfg.rate||4.3))}（匯率 ${cfg.rate||4.3}）</span></div>`;
   STAGE=false;
   h+=tripHist();
@@ -291,7 +306,7 @@ function tripHist(){
   if(!trips.length)return '';
   const T=[...trips].sort((a,b)=>(b.at||0)-(a.at||0));
   return `<section class="prod"><div class="ph"><b>採買紀錄</b><span class="muted">${T.length} 趟</span></div>${T.map(t=>{const L=tripLines(t.items),n=L.reduce((a,x)=>a+x[2],0),hk=L.reduce((a,[p,,c])=>a+c*(p.hkd||0),0);
-    return `<details class="th"><summary><b>${new Date(t.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</b> ・${n} 個・HK$${hk.toLocaleString()}${t.by?` <span class="muted">${esc(t.by.split('@')[0])}</span>`:''}</summary><ul class="lines" style="padding:4px 14px 8px">${L.map(([p,v,c])=>`<li><span>${esc(p.name+(vname(v)?' '+v:''))}</span><em>×${c}</em></li>`).join('')}</ul><div style="padding:0 14px 12px"><button data-tundo="${esc(t.id)}">撤銷這趟（整趟記錯時用）</button></div></details>`}).join('')}</section>`;
+    return `<details class="th"><summary><b>${new Date(t.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</b> ・${n} 個・HK$${hk.toLocaleString()}${t.by?` <span class="muted">${esc(t.by.split('@')[0])}</span>`:''}${t.note?` <span class="muted">${esc(t.note)}</span>`:''}</summary><ul class="lines" style="padding:4px 14px 8px">${L.map(([p,v,c])=>`<li><span>${esc(p.name+(vname(v)?' '+v:''))}</span><em>×${c}</em></li>`).join('')}</ul><div style="padding:0 14px 12px"><button data-tundo="${esc(t.id)}">撤銷這趟（整趟記錯時用）</button></div></details>`}).join('')}</section>`;
 }
 function tripText(items){return tripLines(items).map(([p,v,c])=>`${p.name}${vname(v)?' '+v:''} ×${c}`).join('\n')}
 function bump(pid,v,d,abs){
@@ -350,7 +365,7 @@ function oList(){
   const list=orders.filter(o=>(fst==='all'?o.status!=='取消':o.status===fst)&&(!fbuy||bstate(o,A)===fbuy)&&(!nq||norm([o.customer,o.note,(o.items||[]).map(label).join(' ')].join(' ')).includes(nq))).sort((a,b)=>(b.seq||0)-(a.seq||0));
   $('#olist').innerHTML=list.map(o=>{const I=info(o,A),si=ST.indexOf(o.status);
     const amt=o.personal?'自用・另外結算':I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due);
-    return `<article class="slip s${si}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.channel||'')}${o.packed?' · 已包好':''}</div></div><select data-st="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><ul class="lines">${I.lines.map(l=>`<li class="${l.r.s}"><span>${esc(label(l.it))}</span><em>${badge(l.r)}</em></li>`).join('')||'<li>還沒選商品</li>'}</ul>${o.note?`<p class="note">${esc(o.note)}</p>`:''}<div class="foot"><span class="amt">${amt}</span><div>${o.pub&&!o.personal?`<button data-trk="${esc(o.pub)}">追蹤訊息</button>`:''}<button data-msg="${esc(o.id)}">複製訊息</button><button data-edit="${esc(o.id)}">編輯</button></div></div></article>`}).join('')||`<p class="empty">${orders.length?'沒有符合的訂單':'還沒有訂單'}</p>`;
+    return `<article class="slip s${si}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.channel||'')}${o.packed?' · 已包好':''}</div></div><select data-st="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><ul class="lines">${I.lines.map(l=>`<li class="${l.r.s}"><span>${esc(label(l.it))}</span><em>${badge(l.r)}</em></li>`).join('')||'<li>還沒選商品</li>'}</ul>${o.note?`<p class="note">${esc(o.note)}</p>`:''}<div class="foot"><span class="amt">${amt}</span><div>${o.pub&&!o.personal?`<a class="btn" href="/track/?t=${encodeURIComponent(o.pub)}" target="_blank" rel="noopener">追蹤頁 ↗</a><button data-trk="${esc(o.pub)}">追蹤訊息</button>`:''}<button data-edit="${esc(o.id)}">編輯</button></div></div></article>`}).join('')||`<p class="empty">${orders.length?'沒有符合的訂單':'還沒有訂單'}</p>`;
   oShown=list;
 }
 
@@ -365,8 +380,8 @@ function vNew(){
   <label>要買什麼</label><div class="sel" id="fsel"></div>
   ${sortedP().filter(p=>!p.off).map(p=>`<div class="pk"><div class="pkn">${esc(p.name)} <span class="muted">${p.twd?'NT$'+p.twd:'未定價'}</span></div><div class="chips">${(p.variants&&p.variants.length?p.variants:['_']).map(v=>`<button class="chip add" data-add="${esc(p.id)}" data-v="${esc(v)}">${esc(vname(v)||'＋ 加入')}</button>`).join('')}</div></div>`).join('')||'<p class="muted">先到「設定」新增商品</p>'}
   <label for="fn">備註</label><textarea id="fn" rows="2" placeholder="例如：想看實體照、要寄 7-11">${esc(d.note)}</textarea>
-  <div class="row"><button class="pri" id="fsave">儲存${d.id?'':'並複製登記確認'}</button><button id="fcancel">取消</button>${d.id?'<button class="danger" id="fdel">刪除這筆</button>':''}</div>
-  <p class="tip">防漏單：每收到一則下單私訊，就在這裡登記，再把「登記確認」訊息貼回給客人。之後滑 Threads 收件匣時，<b>最後一則不是你的確認訊息的對話，就是還沒登記的單</b>。</p></div>`;
+  <div class="row"><button class="pri" id="fsave">儲存${d.id?'':'並複製追蹤訊息'}</button><button id="fcancel">取消</button>${d.id?'<button class="danger" id="fdel">刪除這筆</button>':''}</div>
+  <p class="tip">防漏單：每收到一則下單私訊，就在這裡登記，再把追蹤訊息貼回給客人（內容可以在「設定 → 追蹤訊息範本」改）。之後滑 Threads 收件匣時，<b>最後一則不是你傳的追蹤訊息的對話，就是還沒登記的單</b>。</p></div>`;
   $('#fc').addEventListener('input',e=>{d.customer=e.target.value;dupCheck()});
   $('#fch').addEventListener('change',e=>d.channel=e.target.value);
   $('#fst').addEventListener('change',e=>d.status=e.target.value);
@@ -398,12 +413,12 @@ async function save(){
   if(!d.customer)return toast('請填客人帳號');
   if(saving)return;const isNew=!d.id;if(!d.newId)d.newId=db.collection('orders').doc().id;const id=d.id||d.newId;
   if(d.id){const o0=orders.find(o=>o.id===d.id);if(o0)d.items=queueAddons(o0.items,d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})))}
-  const body={customer:d.customer,channel:d.channel,status:d.status,note:(d.note||'').trim(),items:d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})),seq:d.seq??Math.max(0,...orders.map(o=>o.seq||0))+1,createdAt:d.createdAt||Date.now(),packed:!!d.packed,personal:!!d.personal};
+  const body={...(isNew&&!d.personal?{pub:rid()}:{}),customer:d.customer,channel:d.channel,status:d.status,note:(d.note||'').trim(),items:d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})),seq:d.seq??Math.max(0,...orders.map(o=>o.seq||0))+1,createdAt:d.createdAt||Date.now(),packed:!!d.packed,personal:!!d.personal};
   if(!isNew){const o0=orders.find(o=>o.id===id);if(o0){const{id:_i,...keep}=o0;Object.assign(body,{...keep,...body})}}
   saving=true;setTimeout(()=>saving=false,1500);
   db.doc('orders/'+id).set(body).catch(fail);
   draft=null;toast(isNew?'已新增':'已儲存');location.hash='orders';
-  if(isNew)setTimeout(()=>openMsg({id,...body},'confirm'),60);
+  if(isNew&&body.pub)setTimeout(()=>openTrk(orders.find(o=>o.id===id)||{id,...body},'已新增！傳追蹤訊息給 @'+body.customer),400);
 }
 
 /* ---------- 客人申請（網站下單） ---------- */
@@ -464,7 +479,13 @@ function vSetup(){
   <p class="muted" style="margin:4px 0">下單網址：<a href="/order/" target="_blank">${esc(location.origin)}/order/</a>　沒勾的話，客人打開只會看到「目前沒有開放下單」。</p><p class="muted" style="margin:4px 0">目前開放網站下單的商品：${sortedP().filter(p=>p.web&&!p.off&&!p.done).map(p=>esc(p.name)+(p.twd>0?'':'（⚠️ 沒填台幣售價，不會顯示）')+((p.webVariants||[]).length?'：'+esc(p.webVariants.join('、')):'')).join('；')||'<b>還沒有</b>，到下面的商品勾選「開放客人在網站下單這個商品」'}</p>
   <label for="cd">客人要私訊代碼的 Threads 帳號</label><input id="cd" value="${esc(cfg.dmHandle||'ruby.wang___')}">
   <label for="cl">每款最多可以訂幾個（0 = 不限）</label><input id="cl" inputmode="numeric" value="${esc(cfg.orderLimit??0)}">
-  <label for="cg">下單頁說明</label><textarea id="cg" rows="3">${esc(cfg.orderNotice||'')}</textarea><div class="row" style="margin-bottom:0"><button class="pri" id="csave">儲存設定</button></div></div>
+  <label for="cg">下單頁說明</label><textarea id="cg" rows="3">${esc(cfg.orderNotice||'')}</textarea>
+  <h3 style="margin:18px 0 4px">追蹤訊息範本</h3>
+  <p class="muted" style="margin:4px 0">按「追蹤訊息」或新增訂單後，會依這張單的採購進度自動選一段。可以用：<b>{連結}</b> 追蹤頁網址、<b>{帳號}</b> 客人帳號、<b>{檔期}</b> 檔期名稱。</p>
+  <label for="tk1">全部買到</label><textarea id="tk1" rows="3">${esc((cfg.trk||{}).full??TRK_DEF.full)}</textarea>
+  <label for="tk2">買到一部分</label><textarea id="tk2" rows="3">${esc((cfg.trk||{}).part??TRK_DEF.part)}</textarea>
+  <label for="tk3">還沒買到（新訂單也用這段）</label><textarea id="tk3" rows="3">${esc((cfg.trk||{}).none??TRK_DEF.none)}</textarea>
+  <div class="row" style="margin-bottom:0"><button class="pri" id="csave">儲存設定</button></div></div>
   <h2>商品</h2><p class="muted">用 ↑ ↓ 調整順序，採購頁和新增訂單頁都會照這個順序排。</p>${sortedP().map(p=>pForm(p)).join('')}<div class="row"><button id="padd">＋ 新增商品</button></div><h2>搬家</h2><div class="set"><p class="muted">把全部商品、訂單和設定匯出成一段文字，貼到新網站的「匯入資料」就能搬過去。</p><div class="row" style="margin-top:0"><button id="exportall">匯出全部資料</button></div><label for="impt" style="display:block;font-size:14px;color:var(--mute);margin:12px 0 4px">匯入資料（把舊網站匯出的文字貼在這裡）</label><textarea id="impt" rows="3" placeholder="貼上匯出的文字"></textarea><div class="row" style="margin-bottom:0"><button class="pri" id="importall">匯入</button></div></div><div style="height:30px"></div>`;
 }
 const pForm=p=>`<div class="set form" data-pf="${esc(p.id)}"><div class="three"><div><label>商品名稱</label><input name="name" value="${esc(p.name)}"></div><div><label>港幣進價</label><input name="hkd" inputmode="decimal" value="${esc(p.hkd??'')}"></div><div><label>台幣售價</label><input name="twd" inputmode="decimal" value="${esc(p.twd??'')}"></div></div><label>款式／成員（用空白分開，不分款就留空）</label><input name="variants" value="${esc((p.variants||[]).join(' '))}"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="maybe" style="width:22px;min-height:22px"${p.maybe?' checked':''}> 還在報價：這個商品的訂單全部算「可能」，先不分配</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="off" style="width:22px;min-height:22px"${p.off?' checked':''}> 拿掉這個商品：採購頁、新增訂單、金額和客人頁都不顯示（之後可以再打勾取消）</label><div class="webbox"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="web" style="width:22px;min-height:22px"${p.web?' checked':''}> 🛒 開放客人在網站下單這個商品</label><label>網站上只開放這些成員（空白＝全部成員都開放）</label><input name="webv" placeholder="例如：喆 漢 秀" value="${esc((p.webVariants||[]).join(' '))}"></div><div class="row" style="margin-bottom:0"><button class="pri" data-psave="${esc(p.id)}">儲存</button><button data-pmove="${esc(p.id)}" data-dir="-1" aria-label="往上移">↑ 上移</button><button data-pmove="${esc(p.id)}" data-dir="1" aria-label="往下移">↓ 下移</button><button class="danger" data-pdel="${esc(p.id)}">刪除商品</button></div></div>`;
@@ -482,9 +503,10 @@ function render(){
   $('#nav a[data-v=orders]').innerHTML='訂單'+(tq?`<span class="n">${tq} 待報價</span>`:'');
   $('#ttl').textContent=cfg.title||'代購訂單';
   const pq=reqs.filter(r=>r.status==='pending').length;$('#nav a[data-v=req]').innerHTML='申請'+(pq?`<span class="n">${pq}</span>`:'');
+  if(view==='camp'||!CAMP)return showCamps();
   ({buy:vBuy,orders:vOrders,req:vReq,new:vNew,pack:vPack,setup:vSetup})[view]();
 }
-function go(){const h=location.hash.slice(1);view=['buy','orders','req','new','pack','setup'].includes(h)?h:'orders';if(view!=='new')draft=null;if(db)render()}
+function go(){const h=location.hash.slice(1);if(!CAMP)return;view=['buy','orders','req','new','pack','setup'].includes(h)?h:'orders';if(view!=='new')draft=null;if(db&&got.c)render()}
 const APP_VER='__VER__';
 // 有新版就自動更新（沒有未存的改動、也沒在輸入時），避免舊版分頁一直開著
 setInterval(async()=>{try{const v=(await (await fetch('/app/version.txt',{cache:'no-store'})).text()).trim();if(v&&v!==APP_VER&&APP_VER!=='__VER__'){const busy=pendN>0||draft||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(!busy)location.reload();else $('#stat').textContent='⚠️ 網站有新版本，存好後請重新整理頁面'}}catch(e){}},300000);
@@ -495,16 +517,16 @@ let first=true;
 let renamed=false,zBusy=false;
 // 已經傳給客人的追蹤連結：如果訂單的連結被換掉了，就換回原本那一個
 const SENT_LINKS=Object.fromEntries('zyghk_0204=5dkqr635aihdavwd5a mandy__0829=tytyagcrmb5rnu77sk _chy92_=mz9frtan8k68y7ggxg evachang_0217_=nktzjvyxjds9qfhyae qazwsxedc.717=wujyajuexfjtfdydp6 a_dino.a_day=rkreg9x3wkezypk5gf ars_st.yoon=fhihq2nmx5hpwqayy6 eio_.3=nmnwx99xhr49hwvai5 s1997_12.20=uj583myq7wh89kfgqd scmkwlmn=n8nuzyhndy9w9m4mq9 26unxys=se8ubgkg3aifts99kd yiiiii_0206=6hfpy6hr7fk28fck4e yihsuan0708=88zq5yx3v2t9t3m9hk poya____=wcr24nch2kbsqv8zg4 oolin0401=7mtn9xw94wh35ji3bd svt_jhhj95=56iq9c2hdp6n5ryejf km9cai_=6xu5jaec7h66t8rg7r tsai.ii=kufpf29b98p6d3asez aqwert_a1z2=hqx74q2xygv8rzbciy kqqq_0530=mughrvbecdq7fq5bk2 qazoo00=5r4ze8auvu2ewjs6s3 chchch111000=qzr5wfxzwmhwamru4q carriverse.___=hn547swfkapsyvxdr7 boo_se.tt=z6u8p4qb5bify8wtsm xxrong_114=3wwxv4bvw2hp2rwtb4 shufenwei=aqvhtbxzcrbrk2ivzu iillbyoo_n=vvmqvevjqeizidw2gm ww1113_=t2qanpsmcbhdtnp8uu capekuma=yxkuvvfghza4jxfx7g lego__1999=4c3tm6teik69e3cutf __ld.3=d4yqne8fgvpinwak4e fighting_elf=gagfpxb7jjz9ivgkrk washua1230__=5p3x54ja6aiijurvjc zhen_gem0603=6ku98tj9jyuf74v9un dkbaobao=m2mah6jmre43qsvmea shushu_shua1230=wn4xdvs8p8fur4etcp l1b6yy999=i38knyky63sqdcbzin vvei_3=2r4zamtrug8i4a758z lucylin683=bzaku7a5gt8x9d8ng8 kstar_6180=qsv3bdfc7jkya52q46 eehalowww=z8jftdjyqz7pvdgw9p chenyunyun._.0515=vgmjydk6v6rjnd3n35 hsiuchiatseng=b76x6txmv8krigrvwt evolymrof_kjy=s87c5qpe9tsbkpztq9 eric05052020=ev64pwpahrgnw89ud8 salanghae0324=wjyfqet6ihnsh4itu7 xiaoguigui08=vyavs7ke58dibx6ke4 g02u1413=jxf79m7ktnmcyfdn3y kaoruu0312=3b3w7tjanrj6ewdeni pian___0724=aa8vpyp3aj2shnfhvj ireneloves__=rjjhfs898jqkgp8ecn chenhsinmiao=sfn8mf65n6v282zz9p shih_129=g9z3z9fagn3kqcxy3z yuy_217_=5g33p6ce2rt387ieyg _hsuan1996=fcykjqtiquqn77crfx nnwonwoo=4s5yyecpm3avh9n6g7 freyja_0808=9yd487z9prv5h7f9y6 jsdi.no=bz3ekvhr87k8v7fcug chen.155=7m8r48cqi7ybehwnrc hsuanmie=mcnmswehv5n6qy7bap abc771539=tzq227s462qbu5uu3d ssuwing6565=yhghh2varnjub7dtpf rennie_0428=2wfwjsnpgdb8imzug8 as301719996=uiqxdnnrzugduy7evj b_by_.boo=cyxz29wevnkfxdvsjb penguin11055=eac6ew5qn8f6dmwv5h nice2meet9yu_0406=2qarzs7wih9wmvy8e3 y_.chiiiiii=h5xmuqk4yc63tr3gnb 007_day_by_day=ueb56unk4smishx538 tamtam_0615__=ttynn9ct4s6tbfre9e janet.kuo77=fw3eszk7mp8a95hu9d carolwu231=6jr2xnzugmkaxm2ard hanihae_ww=yfmuh8fiekf6gv6fqd'.split(' ').map(x=>x.split('=')));let linksFixed=false;
-function fixLinks(){if(linksFixed||tripped||!db||!pubGot)return;linksFixed=true;const ops=[];
+function fixLinks(){if(!CAMP||!CAMP.legacy)return;if(linksFixed||tripped||!db||!pubGot)return;linksFixed=true;const ops=[];
   for(const [c,t] of Object.entries(SENT_LINKS)){let os=orders.filter(o=>o.customer===c&&!o.personal);if(os.length>1)os=os.filter(o=>o.status!=='取消');if(os.length!==1)continue;const o=os[0];
     if(o.pub!==t&&!orders.some(x=>x.pub===t)){ops.push(['update','orders/'+o.id,{pub:t}])}}
   if(ops.length)db.ops(ops).catch(fail)}
 let arsFixed=false;
-function fixArs(){if(arsFixed||tripped||!db)return;const o=orders.find(x=>x.customer==='ars_st.yoon');if(!o)return;arsFixed=true;
+function fixArs(){if(!CAMP||!CAMP.legacy)return;if(arsFixed||tripped||!db)return;const o=orders.find(x=>x.customer==='ars_st.yoon');if(!o)return;arsFixed=true;
   const pads=(o.items||[]).filter(i=>i.p==='pad'&&i.seq==null),tot=pads.reduce((a,i)=>a+(i.q||1),0);if(tot<2)return;
   const rest=(o.items||[]).filter(i=>!(i.p==='pad'&&i.seq==null));
   db.doc('orders/'+o.id).update({items:[...rest,{p:'pad',v:'_',q:1},{p:'pad',v:'_',q:tot-1,seq:nextSeq()}]}).catch(fail)}
-function migrateZhe(){if(tripped||zBusy||!db)return;fixArs();fixLinks();const R=x=>typeof x==='string'?x.replace(/哲/g,'喆'):x,RK=o=>{const r={};for(const[k,v]of Object.entries(o||{})){const nk=R(k);r[nk]=(typeof v==='number'&&typeof r[nk]==='number')?r[nk]+v:v}return r};
+function migrateZhe(){if(tripped||zBusy||!db||!CAMP||!CAMP.legacy)return;fixArs();fixLinks();const R=x=>typeof x==='string'?x.replace(/哲/g,'喆'):x,RK=o=>{const r={};for(const[k,v]of Object.entries(o||{})){const nk=R(k);r[nk]=(typeof v==='number'&&typeof r[nk]==='number')?r[nk]+v:v}return r};
      const has=o=>JSON.stringify(o||'').includes('哲'),ops=[];
      for(const p of products)if(has({v:p.variants,b:Object.keys(p.bought||{}),n:p.name})){const{id,...d}=p;ops.push(['set','products/'+id,{...d,name:R(d.name),variants:(d.variants||[]).map(R),bought:RK(d.bought)}])}
      for(const o of orders)if(has(o.items))ops.push(['update','orders/'+o.id,{items:o.items.map(it=>({...it,v:R(it.v)}))}]);
@@ -512,8 +534,8 @@ function migrateZhe(){if(tripped||zBusy||!db)return;fixArs();fixLinks();const R=
      for(const t of trips)if(has(Object.keys(t.items||{}))){const{id,...d}=t;ops.push(['set','trips/'+id,{...d,items:RK(d.items)}])}
      if(ops.length){zBusy=true;db.ops(ops).then(()=>toast('已把「哲」全部改成「喆」')).catch(fail).finally(()=>setTimeout(()=>zBusy=false,1500))}}
 function onData(){
-  if(!got.p||!got.o||!got.c)return;syncPub();migrateZhe();
-  if(!renamed&&db){renamed=true;for(const p of products)if(/坐娃|零錢包/.test(p.name||'')&&p.off===undefined)db.doc('products/'+p.id).update({off:true}).catch(fail);for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}if(!/⚠️/.test($('#stat').textContent))$('#stat').textContent='';
+  if(!got.p||!got.o||!got.c)return;syncPub();migrateZhe();syncCamp();
+  if(CAMP&&CAMP.legacy&&!renamed&&db){renamed=true;for(const p of products)if(/坐娃|零錢包/.test(p.name||'')&&p.off===undefined)db.doc('products/'+p.id).update({off:true}).catch(fail);for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}if(!/⚠️/.test($('#stat').textContent))$('#stat').textContent='';
   if(first){first=false;return render()}
   $('#ttl').textContent=cfg.title||'代購訂單';
   if(view==='new'){dupCheck();return}if(view==='setup'){const ae=document.activeElement;if(!setDirty&&!(ae&&V.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))render();return}
@@ -529,14 +551,14 @@ document.addEventListener('click',async e=>{
   if(b.id==='tripok')return tripCommit(b);
   if(ds.tundo)return tripUndo(ds.tundo,b);
   if(ds.done){const p=prod(ds.done);try{await db.doc('products/'+p.id).update({done:!p.done})}catch(er){fail(er)}return}
+  if(ds.camp)return enter(ds.camp);
+  if(b.id==='campnew')return newCamp(b);
   if(ds.f){fst=ds.f;return oList()}
   if(ds.rok)return reqAct('o',ds.rok,b);if(ds.rmerge)return reqAct('m',ds.rmerge,b);if(ds.rno)return reqAct('n',ds.rno,b);
   if(ds.fb!=null){fbuy=fbuy===ds.fb?'':ds.fb;return oList()}
   if(b.id==='namecopy'){const A=alloc();copyText(oShown.map(o=>{const I=info(o,A);const got=I.lines.filter(l=>l.r.g>0).map(l=>label({...l.it,q:Math.min(l.r.g,l.r.n)})),miss=I.lines.filter(l=>l.r.s!=='x'&&l.r.g<l.r.n).map(l=>label({...l.it,q:l.r.n-l.r.g}));
     return '@'+o.customer+(fbuy==='part'?`\n  買到：${got.join('、')}\n  還沒：${miss.join('、')}`:`：${got.join('、')}`)}).join('\n'));return}
-  if(ds.trk){const u=new URL('/track/?t='+ds.trk,location.href).href,o=orders.find(x=>x.pub===ds.trk),st=o?bstate(o,alloc()):'';
-    const txt=(st==='full'?'你訂的商品都買到了！':st==='part'?'今天有買到一部分，之後會再去買。':st==='none'?'不好意思，今天買不完，之後會再去買。':'')+'\n可以用這個連結追蹤進度：\n'+u;
-    mOrder=null;$('#mt').textContent='追蹤訊息（可以先改再複製）';$('#mk').innerHTML='';$('#mtext').value=txt;($('#trv')&&$('#trv').remove(),$('#modal').hidden=false);return}
+  if(ds.trk){const o=orders.find(x=>x.pub===ds.trk);if(o)openTrk(o);return}
   if(ds.msg)return openMsg(orders.find(o=>o.id===ds.msg));
   if(ds.mk){$('#mtext').value=msg(mOrder,ds.mk);for(const c of document.querySelectorAll('#mk .chip'))c.classList.toggle('on',c===b);return}
   if(b.id==='mcopy')return copyText($('#mtext').value);
@@ -549,7 +571,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='fcancel'){draft=null;location.hash='orders';return}
   if(b.id==='fdel'){if(!delArm){delArm=true;b.textContent='再按一次確定刪除';return}const did=draft.id;delArm=false;db.doc('orders/'+did).delete().catch(fail);draft=null;toast('已刪除');location.hash='orders';return}
   if(ds.ship){try{await db.doc('orders/'+ds.ship).update({status:'已出貨'});toast('已標記出貨')}catch(er){fail(er)}return}
-  if(b.id==='csave'){if(!got.c)return toast('設定還在載入，請稍等再按');setDirty=false;const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,payInfo:$('#cp').value,notice:$('#cn').value.trim(),orderOpen:$('#co').checked,dmHandle:$('#cd').value.trim().replace(/^@/,''),orderLimit:Math.max(0,parseInt($('#cl').value,10)||0),orderNotice:$('#cg').value.trim()});toast('設定已儲存');render()}catch(er){fail(er)}return}
+  if(b.id==='csave'){if(!got.c)return toast('設定還在載入，請稍等再按');setDirty=false;const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,payInfo:$('#cp').value,notice:$('#cn').value.trim(),orderOpen:$('#co').checked,dmHandle:$('#cd').value.trim().replace(/^@/,''),orderLimit:Math.max(0,parseInt($('#cl').value,10)||0),orderNotice:$('#cg').value.trim(),trk:{full:$('#tk1').value,part:$('#tk2').value,none:$('#tk3').value}});toast('設定已儲存');render()}catch(er){fail(er)}return}
   if(ds.psave){await saveP(ds.psave);return vSetup()}
   if(ds.pmove){
     const list=sortedP(),i=list.findIndex(p=>p.id===ds.pmove),j=i+(+ds.dir);
@@ -594,34 +616,39 @@ const countW=n=>{const t=Date.now();for(let i=0;i<n;i++)wlog.push(t);wlog=wlog.f
 const watch=pr=>{countW(1);pendN++;const t=setTimeout(()=>{$('#stat').textContent='⚠️ 改動還沒存到雲端，先不要關掉或重新整理頁面'},8000);
   return pr.then(r=>{clearTimeout(t);if(--pendN===0&&/還沒存到雲端/.test($('#stat').textContent))$('#stat').textContent='';return r},e=>{clearTimeout(t);pendN--;throw e})};
 const fdb={
-  collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fs,p),{includeMetadataChanges:false},s=>n(wrapQ(s)),e),doc:()=>({id:doc(collection(fs,p)).id})}),
-  doc:p=>{const r=doc(fs,...p.split('/'));return{set:(d,m)=>watch(m?setDoc(r,d,{merge:true}):setDoc(r,d)),update:d=>{const a=flat(d);return watch(updateDoc(r,a[0],a[1],...a.slice(2)))},delete:()=>watch(deleteDoc(r)),
+  collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fs,sp(p)),{includeMetadataChanges:false},s=>n(wrapQ(s)),e),doc:()=>({id:doc(collection(fs,sp(p))).id})}),
+  doc:p=>{const r=doc(fs,...sp(p).split('/'));return{set:(d,m)=>watch(m?setDoc(r,d,{merge:true}):setDoc(r,d)),update:d=>{const a=flat(d);return watch(updateDoc(r,a[0],a[1],...a.slice(2)))},delete:()=>watch(deleteDoc(r)),
     onSnapshot:(n,e)=>onSnapshot(r,s=>n({exists:s.exists(),data:()=>s.data()}),e)}},
   inc:n=>increment(n),
-  ops:async list=>{countW(list.length);const b=writeBatch(fs);for(const[op,p,d]of list){const r=doc(fs,...p.split('/'));if(op==='set')b.set(r,d);else if(op==='delete')b.delete(r);else{const a=flat(d);b.update(r,a[0],a[1],...a.slice(2))}}await watch(b.commit())},
-  batch:async items=>{const b=writeBatch(fs);for(const[p,d]of items)b.set(doc(fs,...p.split('/')),d);await b.commit()}
+  ops:async list=>{countW(list.length);const b=writeBatch(fs);for(const[op,p,d]of list){const r=doc(fs,...sp(p).split('/'));if(op==='set')b.set(r,d);else if(op==='delete')b.delete(r);else{const a=flat(d);b.update(r,a[0],a[1],...a.slice(2))}}await watch(b.commit())},
+  batch:async items=>{const b=writeBatch(fs);for(const[p,d]of items)b.set(doc(fs,...sp(p).split('/')),d);await b.commit()}
 };
 let unsubs=[],legacyDone=false,pubs={},pubGot=false,pubTimer=null;
 const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>k!=='up').map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v??null);
 const rid=()=>{const a=crypto.getRandomValues(new Uint8Array(18));return [...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
 function pubPayload(o,A){const I=info(o,A);
-  return{v:2,c:o.customer||'',st:o.status||'',oid:o.id,
+  return{v:2,cid:CID,c:o.customer||'',st:o.status||'',oid:o.id,
     lines:I.lines.filter(l=>l.r.s!=='x').map(l=>({n:(prod(l.it.p)||{}).name||'?',v:vname(l.it.v)||'',q:l.r.n,g:Math.min(l.r.g,l.r.n),s:l.r.s,p:l.pr||0})),
     amt:I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due)}}
-function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(async()=>{
-  if(tripped||!db||!pubGot||!got.p||!got.o)return;const A=alloc(),ops=[],live=new Set();
+function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(doSync,2500)}
+function flushPub(){if(pubTimer){clearTimeout(pubTimer);pubTimer=null;doSync()}}
+async function doSync(){pubTimer=null;{
+  if(tripped||!db||!CAMP||!pubGot||!got.p||!got.o||!got.c)return;const A=alloc(),ops=[],live=new Set();
   const byOid={};for(const t in pubs)if(pubs[t]&&pubs[t].oid)byOid[pubs[t].oid]=t;const oids=new Set(orders.map(o=>o.id));
   for(const o of orders){if(o.personal)continue;let t=o.pub;if(!t){t=byOid[o.id]||rid();ops.push(['update','orders/'+o.id,{pub:t}])}live.add(t);
     const d=pubPayload(o,A),old=pubs[t];if(!old||stab(old)!==stab(d))ops.push(['set','public/'+t,{...d,up:Date.now()}])}
-  const cat={v:2,kind:'catalog',open:!!cfg.orderOpen,title:cfg.title||'',notice:cfg.orderNotice||'',dm:cfg.dmHandle||'',limit:Number(cfg.orderLimit)||0,
+  const cat={v:2,kind:'catalog',cid:CID,open:!!cfg.orderOpen,title:cfg.title||'',notice:cfg.orderNotice||'',dm:cfg.dmHandle||'',limit:Number(cfg.orderLimit)||0,
     products:sortedP().filter(p=>p.web&&!p.off&&!p.done&&p.twd>0).map(p=>{const all=(p.variants||[]).length?p.variants:['_'],w=(p.webVariants||[]).filter(v=>all.includes(v));return{id:p.id,name:p.name,twd:p.twd,variants:w.length?w:all}})};
-  const site={v:2,kind:'site',t:cfg.title||'',nt:cfg.notice||''};live.add('site');if(!pubs.site||stab(pubs.site)!==stab(site))ops.push(['set','public/site',{...site,up:Date.now()}]);
-  live.add('catalog');if(!pubs.catalog||stab(pubs.catalog)!==stab(cat))ops.push(['set','public/catalog',{...cat,up:Date.now()}]);
-  for(const t in pubs){if(live.has(t))continue;const ow=pubs[t]&&orders.find(o=>o.id===pubs[t].oid);if(ow&&!ow.personal&&!ow.pub)continue;ops.push(['delete','public/'+t])}
+  const site={v:2,kind:'site',cid:CID,t:cfg.title||'',nt:cfg.notice||''};
+  const put=(name,d)=>{live.add(name);if(!pubs[name]||stab(pubs[name])!==stab(d))ops.push(['set','public/'+name,{...d,up:Date.now()}])};
+  put('site_'+CID,site);put('cat_'+CID,cat);if(CAMP.legacy)put('site',site);
+  const idx={v:2,kind:'index',cid:'*',list:camps.filter(c=>c.open).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(c=>({id:c.id,title:c.title||''}))};put('campaigns',idx);
+  const mine=d=>d&&(d.cid===CID||(CAMP.legacy&&!d.cid));
+  for(const t in pubs){if(live.has(t)||!mine(pubs[t]))continue;const ow=pubs[t]&&orders.find(o=>o.id===pubs[t].oid);if(ow&&!ow.personal&&!ow.pub)continue;ops.push(['delete','public/'+t])}
   try{for(let i=0;i<ops.length;i+=400)await db.ops(ops.slice(i,i+400))}catch(er){console.warn('public sync',er)}
-},2500)}
+}}
 function loginView(msg){
-  unsubs.forEach(u=>u());unsubs=[];db=null;got={p:false,o:false};first=true;
+  unsubs.forEach(u=>u());unsubs=[];gUnsubs.forEach(u=>u());gUnsubs=[];db=null;got={p:false,o:false};first=true;CID='';CAMP=null;$('#nav').hidden=false;
   $('#stat').textContent='';$('#who').textContent='';
   V.innerHTML=`<div style="max-width:420px;margin:40px auto;text-align:center"><h2>請先登入</h2><p class="muted">${esc(msg||'只有 Ruby 和 Hunghua 的 Google 帳號可以看訂單。')}</p>${INAPP?`<div class="sl" style="text-align:left;padding:12px 14px;margin:14px 0;border-radius:14px;line-height:1.6">⚠️ 你現在是在 App 裡面開的網頁（例如 LINE、Threads、IG），Google 不允許在這裡登入。<br>請按右上角「⋯」選<b>「用 Safari 開啟」</b>／<b>「在瀏覽器開啟」</b>，或複製網址貼到 Safari。</div><div class="row" style="justify-content:center"><button class="pri" id="cplink">複製網址</button></div>`:`<div class="row" style="justify-content:center"><button class="pri" id="login">用 Google 登入</button></div>`}</div>`;
 }
@@ -629,24 +656,64 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='cplink'){try{await navigator.clipboard.writeText(location.href);toast('已複製，貼到 Safari 開啟')}catch(er){toast(location.href)}return}
   if(e.target.id==='login'){const p=new GoogleAuthProvider();try{await signInWithPopup(auth,p)}catch(er){if(er.code==='auth/popup-blocked'||er.code==='auth/operation-not-supported-in-this-environment')toast('這個瀏覽器擋住登入視窗，請改用 Safari 或 Chrome 開啟');else if(er.code!=='auth/popup-closed-by-user'&&er.code!=='auth/cancelled-popup-request')toast('登入沒有成功，再試一次')}}
   if(e.target.id==='logout'){await signOut(auth)}
+  if(e.target.id==='camps'){if(db)showCamps()}
 });
+let gUnsubs=[],authUser=null,GEN=0;
+const errF=(timer)=>er=>{clearTimeout(timer);if(er&&er.code==='permission-denied'){signOut(auth);loginView((authUser&&authUser.email||'')+' 這個帳號沒有權限，請換 Ruby 或 Hunghua 的 Google 帳號登入。')}else if(er&&er.code==='resource-exhausted')$('#stat').textContent='⚠️ 今天的免費額度用完了，暫時讀不到最新資料（台灣時間下午 4 點後恢復）';else $('#stat').textContent='資料讀取中斷，請重新整理頁面。（'+(er&&er.code||'')+'）'};
+function syncCamp(){if(!CAMP||tripped||!db)return;const t=cfg.title||CAMP.title||'',o=!!cfg.orderOpen;if(CAMP.title!==t||!!CAMP.open!==o){CAMP.title=t;CAMP.open=o;db.doc('campaigns/'+CID).set({title:t,open:o},true).catch(fail)}}
+function showCamps(){
+  view='camp';$('#nav').hidden=true;$('#ttl').textContent='選擇檔期';$('#stat').textContent='';
+  const L=[...camps].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  V.innerHTML=`<h2>檔期</h2><p class="lede">每一檔的商品、訂單、採購紀錄和設定都分開存。客人的追蹤連結不受影響。</p>
+    ${L.map(c=>`<article class="slip"><div class="top"><div><b class="cust">${esc(c.title||'（沒有名稱）')}</b><div class="muted">${c.open?'🛒 開放網站下單中':'沒有開放網站下單'}${c.id===CID?' ・ 目前這一檔':''}</div></div><button class="pri" data-camp="${esc(c.id)}" style="white-space:nowrap">進入</button></div></article>`).join('')||'<p class="empty">還沒有檔期</p>'}
+    <h2>開新檔期</h2><div class="set form"><label for="cnew">檔期名稱</label><input id="cnew" placeholder="例如 202703 ○○○ 香港快閃"><p class="muted" style="margin:6px 0">新檔期從空白開始，商品要到「設定」自己新增。匯率、私訊帳號、匯款資訊、追蹤訊息範本會沿用目前這一檔的設定。</p><div class="row" style="margin-bottom:0"><button class="pri" id="campnew">建立並進入</button></div></div><div style="height:30px"></div>`;
+}
+function pickCamp(){
+  let want=new URLSearchParams(location.search).get('c');if(!want){try{want=localStorage.getItem('cid')}catch(e){}}
+  if(want&&camps.some(c=>c.id===want))return enter(want);
+  if(camps.length===1)return enter(camps[0].id);
+  showCamps();
+}
+function enter(id){
+  const c=camps.find(x=>x.id===id);if(!c)return showCamps();
+  flushPub();unsubs.forEach(u=>u());unsubs=[];
+  CID=id;CAMP={...c};CP=c.legacy?'':'campaigns/'+id+'/';try{localStorage.setItem('cid',id)}catch(e){}
+  const u=new URL(location.href);if(u.searchParams.get('c')!==id){u.searchParams.set('c',id);history.replaceState(null,'',u)}
+  products=[];orders=[];cfg={...CFG_DEF};trip={items:{}};trips=[];got={p:false,o:false,c:false};first=true;draft=null;reqs=allReqs.filter(r=>r.c===CID||(!r.c&&CAMP.legacy));
+  $('#nav').hidden=false;$('#ttl').textContent=c.title||'代購訂單';$('#stat').textContent='載入中…';
+  if(view==='camp'||!view){const h=location.hash.slice(1);view=['buy','orders','req','new','pack','setup'].includes(h)?h:'orders'}
+  const timer=setTimeout(()=>{if(got.o)return;if(!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}$('#stat').textContent='連線較慢，改用相容模式重新連線…';setTimeout(()=>location.reload(),800)}else $('#stat').textContent='資料庫還連不上，請確認網路，或截圖給 Ruby。'},8000);
+  const err=errF(timer),g=++GEN,ok=()=>g===GEN;
+  unsubs=[
+    db.collection('products').onSnapshot(s=>{if(!ok())return;products=s.docs.map(d=>({id:d.id,...d.data()}));got.p=true;onData()},err),
+    db.collection('orders').onSnapshot(s=>{if(!ok())return;orders=s.docs.map(d=>({id:d.id,...d.data()}));got.o=true;clearTimeout(timer);onData()},err),
+    db.doc('config/main').onSnapshot(d=>{if(!ok())return;cfg={...CFG_DEF,...(d.exists?d.data():{})};got.c=true;onData()},err),
+    db.doc('config/trip').onSnapshot(d=>{if(!ok())return;trip={items:{},...(d.exists?d.data():{})};
+      if(!trip.staged&&Object.values(trip.items).some(n=>n>0)&&!legacyDone){legacyDone=true;const items=Object.fromEntries(Object.entries(trip.items).filter(([,n])=>n>0));
+        db.ops([['set','trips/'+db.collection('trips').doc().id,{at:Date.now(),by:authUser.email,items,note:'舊版已入帳'}],['set','config/trip',{items:{},staged:true,startedAt:Date.now()}]]).catch(fail);trip={items:{},staged:true}}
+      onData()},err),
+    db.collection('trips').onSnapshot(s=>{if(!ok())return;trips=s.docs.map(d=>({id:d.id,...d.data()}));onData()},err)];
+}
+async function newCamp(btn){
+  const t=$('#cnew').value.trim();if(!t)return toast('請填檔期名稱');btn.disabled=true;
+  const id='c'+Date.now().toString(36);
+  try{await db.ops([['set','campaigns/'+id,{title:t,open:false,createdAt:Date.now()}],
+    ['set','campaigns/'+id+'/config/main',{title:t,rate:cfg.rate||4.3,dmHandle:cfg.dmHandle||'ruby.wang___',payInfo:cfg.payInfo||'',notice:'',orderOpen:false,orderLimit:cfg.orderLimit||0,orderNotice:'',trk:{...TRK_DEF,...(cfg.trk||{})}}]]);
+    camps=[...camps.filter(c=>c.id!==id),{id,title:t,open:false,createdAt:Date.now()}];enter(id);location.hash='setup';toast('已建立新檔期，先到設定新增商品')}catch(er){fail(er);btn.disabled=false}
+}
 onAuthStateChanged(auth,user=>{
   if(!user)return loginView();
-  $('#who').innerHTML=` ・ ${esc(user.email)} <button id="logout" style="min-height:30px;padding:0 10px;margin-left:6px;font-size:13px;color:inherit;background:transparent;border-color:rgb(255 255 255/.5)">登出</button>`;
+  authUser=user;
+  $('#who').innerHTML=` ・ ${esc(user.email)} <button id="logout" style="min-height:30px;padding:0 10px;margin-left:6px;font-size:13px;color:inherit;background:transparent;border-color:rgb(255 255 255/.5)">登出</button> <button id="camps" style="min-height:30px;padding:0 10px;margin-left:6px;font-size:13px;color:inherit;background:transparent;border-color:rgb(255 255 255/.5)">切換檔期</button>`;
   db=fdb;$('#stat').textContent='載入中…';
-  const timer=setTimeout(()=>{if(got.o)return;if(!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}$('#stat').textContent='連線較慢，改用相容模式重新連線…';setTimeout(()=>location.reload(),800)}else $('#stat').textContent='資料庫還連不上，請確認網路，或截圖給 Ruby。'},8000);
-  const err=er=>{clearTimeout(timer);if(er&&er.code==='permission-denied'){signOut(auth);loginView(user.email+' 這個帳號沒有權限，請換 Ruby 或 Hunghua 的 Google 帳號登入。')}else if(er&&er.code==='resource-exhausted')$('#stat').textContent='⚠️ 今天的免費額度用完了，暫時讀不到最新資料（台灣時間下午 4 點後恢復）';else $('#stat').textContent='資料讀取中斷，請重新整理頁面。（'+(er&&er.code||'')+'）'};
-  unsubs=[
-    db.collection('products').onSnapshot(s=>{products=s.docs.map(d=>({id:d.id,...d.data()}));got.p=true;onData()},err),
-    db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));got.o=true;clearTimeout(timer);onData()},err),
-    db.doc('config/main').onSnapshot(d=>{if(d.exists)cfg={...cfg,...d.data()};got.c=true;onData()},err),
-    db.doc('config/trip').onSnapshot(d=>{trip={items:{},...(d.exists?d.data():{})};
-      if(!trip.staged&&Object.values(trip.items).some(n=>n>0)&&!legacyDone){legacyDone=true;const items=Object.fromEntries(Object.entries(trip.items).filter(([,n])=>n>0));
-        db.ops([['set','trips/'+db.collection('trips').doc().id,{at:Date.now(),by:user.email,items,note:'舊版已入帳'}],['set','config/trip',{items:{},staged:true,startedAt:Date.now()}]]).catch(fail);trip={items:{},staged:true}}
-      onData()},err),
+  const gerr=errF(null);let campGot=false;
+  gUnsubs=[
     db.collection('public').onSnapshot(s=>{pubs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));pubGot=true;syncPub()},e=>console.warn('public',e)),
-    db.collection('requests').onSnapshot(s=>{reqs=s.docs.map(d=>({id:d.id,...d.data()}));onData()},e=>console.warn('requests',e)),
-    db.collection('trips').onSnapshot(s=>{trips=s.docs.map(d=>({id:d.id,...d.data()}));onData()},err)];
+    db.collection('requests').onSnapshot(s=>{allReqs=s.docs.map(d=>({id:d.id,...d.data()}));reqs=allReqs.filter(r=>r.c===CID||(!r.c&&CAMP&&CAMP.legacy));if(CID)onData()},e=>console.warn('requests',e)),
+    db.collection('campaigns').onSnapshot(s=>{camps=s.docs.map(d=>({id:d.id,...d.data()}));
+      if(!camps.length){if(!campGot){campGot=true;db.doc('campaigns/'+LEGACY).set({title:'202612 Snow with Miniteen 香港快閃',legacy:true,open:false,createdAt:1764900000000}).catch(fail)}return}
+      if(CAMP){const c=camps.find(x=>x.id===CID);if(c)CAMP={...CAMP,...c}}
+      if(!CID&&view!=='camp')pickCamp();else if(view==='camp')showCamps();else syncPub()},gerr)];
 });
 }
 </script>
