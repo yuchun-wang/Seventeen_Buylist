@@ -178,6 +178,7 @@ let CID='',CP='',CAMP=null,camps=[],campUnsub=null;
 const LEGACY='c202612',SCOPED=new Set(['orders','products','config','trips']);
 const sp=p=>SCOPED.has(p.split('/')[0])?CP+p:p;
 const TRK_DEF={full:'你訂的商品都買到了！\n可以用這個連結追蹤進度：\n{連結}',part:'今天有買到一部分，之後會再去買。\n可以用這個連結追蹤進度：\n{連結}',none:'不好意思，今天買不完，之後會再去買。\n可以用這個連結追蹤進度：\n{連結}'};
+const CS=()=>({MOP:'MOP$',HKD:'HK$',JPY:'¥',KRW:'₩'}[cfg.cur||'HKD']||((cfg.cur||'')+' ')),CN=()=>({MOP:'澳門幣',HKD:'港幣',JPY:'日幣',KRW:'韓元'}[cfg.cur||'HKD']||cfg.cur);
 const CFG_DEF={rate:4.3,payInfo:'',title:'',notice:''};
 let setDirty=false,reqs=[],reqArm='',oShown=[],got={p:false,o:false},view='',fst='all',fbuy='',q='',draft=null,mOrder=null,delArm=false,saving=false;
 const pend={},timers={},chains={};
@@ -281,7 +282,7 @@ function vBuy(){
       if(!(t||n))cold.push(r);else if(bf==='all'||l)rows.push(r)}
     allT+=tf;allB+=tb;allL+=tl;
     if(bf==='left'&&!tl&&!rows.length)continue;
-    secs+=`<section class="prod"><div class="ph"><span><b>${esc(p.name)}</b> <span class="muted">${p.hkd?'HK$'+p.hkd:'未填港幣價'}</span> ${p.done?'<span class="done-tag">已結束採購</span>':''}${p.maybe?'<span class="done-tag">報價中・全部算可能</span>':''}</span><span class="pl">${tl?`還差 <b>${tl}</b>`:'全部買齊 ✓'}<span class="muted"> ・已買 ${tb}/${tf}</span></span><div class="bar"><i style="width:${tf?Math.round(tb/tf*100):0}%"></i></div></div>${rows.join('')||'<p class="muted" style="padding:10px 14px;margin:0">目前沒有人訂</p>'}${bf==='all'&&cold.length?`<details><summary>其他款（目前沒人訂）</summary>${cold.join('')}</details>`:''}${bf==='all'?`<div style="padding:10px 14px;border-top:1px solid var(--line)"><button data-done="${esc(p.id)}">${p.done?'重新開放採購':'這個商品結束採購（沒買到的會標成沒買到）'}</button></div>`:''}</section>`;
+    secs+=`<section class="prod"><div class="ph"><span><b>${esc(p.name)}</b> <span class="muted">${p.hkd?CS()+p.hkd:'未填'+CN()+'價'}</span> ${p.done?'<span class="done-tag">已結束採購</span>':''}${p.maybe?'<span class="done-tag">報價中・全部算可能</span>':''}</span><span class="pl">${tl?`還差 <b>${tl}</b>`:'全部買齊 ✓'}<span class="muted"> ・已買 ${tb}/${tf}</span></span><div class="bar"><i style="width:${tf?Math.round(tb/tf*100):0}%"></i></div></div>${rows.join('')||'<p class="muted" style="padding:10px 14px;margin:0">目前沒有人訂</p>'}${bf==='all'&&cold.length?`<details><summary>其他款（目前沒人訂）</summary>${cold.join('')}</details>`:''}${bf==='all'?`<div style="padding:10px 14px;border-top:1px solid var(--line)"><button data-done="${esc(p.id)}">${p.done?'重新開放採購':'這個商品結束採購（沒買到的會標成沒買到）'}</button></div>`:''}</section>`;
   }
   let h=`<div class="bsum"><div><span class="lb">還差</span><b>${allL}</b> 個</div><div><span class="lb">已買</span><b>${allB}</b> / ${allT}</div><div class="bar"><i style="width:${allT?Math.round(allB/allT*100):0}%"></i></div></div>
   <div class="chips" style="margin:10px 0"><button class="chip${bf==='left'?' on':''}" data-bf="left">只看還差的</button><button class="chip${bf==='all'?' on':''}" data-bf="all">全部商品</button></div>
@@ -290,7 +291,7 @@ function vBuy(){
   h+=secs||`<p class="empty">全部都買齊了 🎉</p>`;
   const stock=[];for(const p of sortedP())for(const k in A.left){const [pid,v]=k.split('|');if(pid===p.id&&A.left[k]>0)stock.push([p,v,A.left[k]])}
   h+=`<section class="prod"><div class="ph"><b>庫存（買了還沒分給任何人）</b><span class="muted">共 ${stock.reduce((a,x)=>a+x[2],0)} 個</span></div>${stock.length?`<ul class="lines" style="padding:4px 14px">${stock.map(([p,v,n])=>`<li><span>${esc(p.name+(vname(v)?' '+v:''))}</span><em>×${n}</em></li>`).join('')}</ul>`:'<p class="muted" style="padding:0 14px">目前沒有多的。有人取消、或買超過訂單數，就會出現在這裡；之後新增的訂單會自動先從庫存分配。</p>'}</section>`;
-  h+=`<div class="spend"><span>現場已花 <b>HK$${spendH.toLocaleString()}</b></span><span class="muted">約 ${money(spendH*(cfg.rate||4.3))}（匯率 ${cfg.rate||4.3}）</span></div>`;
+  h+=`<div class="spend"><span>現場已花 <b>${CS()}${spendH.toLocaleString()}</b></span><span class="muted">約 ${money(spendH*(cfg.rate||4.3))}（匯率 ${cfg.rate||4.3}）</span></div>`;
   STAGE=false;
   h+=tripHist();
   const ae=document.activeElement,kk=ae&&ae.dataset&&(ae.dataset.bset?'bset':ae.dataset.tset?'tset':''),keep=kk?[kk,ae.dataset[kk],ae.dataset.v]:null;
@@ -300,13 +301,13 @@ function vBuy(){
 const tripLines=items=>sortedP().flatMap(p=>Object.keys(items||{}).filter(k=>k.split('|')[0]===p.id&&items[k]).map(k=>[p,k.split('|').slice(1).join('|'),items[k]]));
 function tripBar(){
   const L=tripLines(trip.items),n=L.reduce((a,x)=>a+x[2],0),hk=L.reduce((a,[p,,c])=>a+c*(p.hkd||0),0);
-  return `<div class="trip${n?' on':''}"><div><b>這一趟（暫存）</b> ${n?`已記 <b class="tn">${n}</b> 個・HK$${hk.toLocaleString()}`:'<span class="muted">還沒記任何東西</span>'}</div>${n?`<div class="muted" style="margin-top:4px">暫存的數字還沒入帳，對過收據再按下面的按鈕。按錯直接按 − 就好。</div><div class="row" style="margin:8px 0 0"><button class="pri" id="tripdone">對收據・入帳</button><button id="tripcopy">複製這趟清單</button></div>`:''}</div>`;
+  return `<div class="trip${n?' on':''}"><div><b>這一趟（暫存）</b> ${n?`已記 <b class="tn">${n}</b> 個・${CS()}${hk.toLocaleString()}`:'<span class="muted">還沒記任何東西</span>'}</div>${n?`<div class="muted" style="margin-top:4px">暫存的數字還沒入帳，對過收據再按下面的按鈕。按錯直接按 − 就好。</div><div class="row" style="margin:8px 0 0"><button class="pri" id="tripdone">對收據・入帳</button><button id="tripcopy">複製這趟清單</button></div>`:''}</div>`;
 }
 function tripHist(){
   if(!trips.length)return '';
   const T=[...trips].sort((a,b)=>(b.at||0)-(a.at||0));
   return `<section class="prod"><div class="ph"><b>採買紀錄</b><span class="muted">${T.length} 趟</span></div>${T.map(t=>{const L=tripLines(t.items),n=L.reduce((a,x)=>a+x[2],0),hk=L.reduce((a,[p,,c])=>a+c*(p.hkd||0),0);
-    return `<details class="th"><summary><b>${new Date(t.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</b> ・${n} 個・HK$${hk.toLocaleString()}${t.by?` <span class="muted">${esc(t.by.split('@')[0])}</span>`:''}${t.note?` <span class="muted">${esc(t.note)}</span>`:''}</summary><ul class="lines" style="padding:4px 14px 8px">${L.map(([p,v,c])=>`<li><span>${esc(p.name+(vname(v)?' '+v:''))}</span><em>×${c}</em></li>`).join('')}</ul><div style="padding:0 14px 12px"><button data-tundo="${esc(t.id)}">撤銷這趟（整趟記錯時用）</button></div></details>`}).join('')}</section>`;
+    return `<details class="th"><summary><b>${new Date(t.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</b> ・${n} 個・${CS()}${hk.toLocaleString()}${t.by?` <span class="muted">${esc(t.by.split('@')[0])}</span>`:''}${t.note?` <span class="muted">${esc(t.note)}</span>`:''}</summary><ul class="lines" style="padding:4px 14px 8px">${L.map(([p,v,c])=>`<li><span>${esc(p.name+(vname(v)?' '+v:''))}</span><em>×${c}</em></li>`).join('')}</ul><div style="padding:0 14px 12px"><button data-tundo="${esc(t.id)}">撤銷這趟（整趟記錯時用）</button></div></details>`}).join('')}</section>`;
 }
 function tripText(items){return tripLines(items).map(([p,v,c])=>`${p.name}${vname(v)?' '+v:''} ×${c}`).join('\n')}
 function bump(pid,v,d,abs){
@@ -324,11 +325,11 @@ function tbump(pid,v,d,abs){
 function tripReview(){
   const L=tripLines(trip.items),n=L.reduce((a,x)=>a+x[2],0),hk=L.reduce((a,[p,,c])=>a+c*(p.hkd||0),0);
   mOrder=null;$('#mt').textContent='對收據・入帳';$('#mk').innerHTML='';
-  $('#mtext').value=tripText(trip.items)+`\n\n共 ${n} 個・HK$${hk.toLocaleString()}`;
+  $('#mtext').value=tripText(trip.items)+`\n\n共 ${n} 個・${CS()}${hk.toLocaleString()}`;
   ($('#trv')&&$('#trv').remove(),$('#modal').hidden=false);
   let box=$('#trv');if(!box){box=document.createElement('div');box.id='trv';$('#mtext').after(box)}
-  box.innerHTML=`<label for="rcpt" class="muted" style="display:block;margin:10px 0 4px">收據總金額（港幣，選填）</label><input id="rcpt" type="number" inputmode="decimal" placeholder="${hk}"><p id="rchk" class="muted" style="margin:6px 0"></p><div class="row" style="margin:8px 0 0"><button class="pri" id="tripok">確認入帳（${n} 個）</button></div>`;
-  $('#rcpt').addEventListener('input',e=>{const r=parseFloat(e.target.value);$('#rchk').innerHTML=!e.target.value?'':Math.abs(r-hk)<0.5?'<b style="color:var(--ok)">✓ 跟收據一樣</b>':`<b style="color:var(--rose)">差 HK$${(r-hk).toLocaleString()}</b>，先檢查是不是哪一樣按錯`});
+  box.innerHTML=`<label for="rcpt" class="muted" style="display:block;margin:10px 0 4px">收據總金額（${CN()}，選填）</label><input id="rcpt" type="number" inputmode="decimal" placeholder="${hk}"><p id="rchk" class="muted" style="margin:6px 0"></p><div class="row" style="margin:8px 0 0"><button class="pri" id="tripok">確認入帳（${n} 個）</button></div>`;
+  $('#rcpt').addEventListener('input',e=>{const r=parseFloat(e.target.value);$('#rchk').innerHTML=!e.target.value?'':Math.abs(r-hk)<0.5?'<b style="color:var(--ok)">✓ 跟收據一樣</b>':`<b style="color:var(--rose)">差 ${CS()}${(r-hk).toLocaleString()}</b>，先檢查是不是哪一樣按錯`});
 }
 async function tripCommit(btn){
   const items=Object.fromEntries(Object.entries(trip.items).filter(([,n])=>n>0));if(!Object.keys(items).length)return;
@@ -472,8 +473,8 @@ function vSetup(){
   for(const o of orders){if(o.personal)continue;const I=info(o,A);rev+=I.due;for(const l of I.lines)spendH+=l.r.g*((prod(l.it.p)||{}).hkd||0)}
   for(const k in A.left){const n=A.left[k];if(n>0)stockH+=n*((prod(k.split('|')[0])||{}).hkd||0)}
   const cost=spendH*(cfg.rate||4.3);
-  V.innerHTML=`<h2>這一檔收益</h2><div class="spend"><span>應收 <b>${money(rev)}</b></span><span>成本 <b>${money(cost)}</b> <span class="muted">HK$${spendH.toLocaleString()}</span></span><span>毛利 <b>${money(rev-cost)}</b></span></div><p class="muted">只算已經分給客人的商品：應收＝台幣售價×分到的數量，成本＝港幣進價×匯率×分到的數量。自用和庫存都不算在內。${stockH?`目前庫存成本 HK$${stockH.toLocaleString()}（約 ${money(stockH*(cfg.rate||4.3))}），賣掉後才會算進來。`:''}</p>
-  <h2>檔期設定</h2><div class="set form"><label for="ct">檔期名稱</label><input id="ct" value="${esc(cfg.title)}"><label for="cr">港幣匯率（成本 = HKD × 匯率）</label><input id="cr" inputmode="decimal" value="${esc(cfg.rate)}"><label for="cp">匯款資訊（對帳訊息最後會附上）</label><textarea id="cp" rows="3" placeholder="例如：國泰 013 帳號…／收到請回傳末五碼">${esc(cfg.payInfo)}</textarea><label for="cn">客人追蹤頁的公告</label><textarea id="cn" rows="3">${esc(cfg.notice||'')}</textarea>
+  V.innerHTML=`<h2>這一檔收益</h2><div class="spend"><span>應收 <b>${money(rev)}</b></span><span>成本 <b>${money(cost)}</b> <span class="muted">${CS()}${spendH.toLocaleString()}</span></span><span>毛利 <b>${money(rev-cost)}</b></span></div><p class="muted">只算已經分給客人的商品：應收＝台幣售價×分到的數量，成本＝${CN()}進價×匯率×分到的數量。自用和庫存都不算在內。${stockH?`目前庫存成本 ${CS()}${stockH.toLocaleString()}（約 ${money(stockH*(cfg.rate||4.3))}），賣掉後才會算進來。`:''}</p>
+  <h2>檔期設定</h2><div class="set form"><label for="ct">檔期名稱</label><input id="ct" value="${esc(cfg.title)}"><label for="ccur">進貨幣別</label><select id="ccur">${['HKD','MOP','JPY','KRW'].map(c=>`<option value="${c}"${(cfg.cur||'HKD')===c?' selected':''}>${({HKD:'港幣 HKD',MOP:'澳門幣 MOP',JPY:'日幣 JPY',KRW:'韓元 KRW'})[c]}</option>`).join('')}</select><label for="cr">${CN()}匯率（成本 = ${cfg.cur||'HKD'} × 匯率）</label><input id="cr" inputmode="decimal" value="${esc(cfg.rate)}"><label for="cp">匯款資訊（對帳訊息最後會附上）</label><textarea id="cp" rows="3" placeholder="例如：國泰 013 帳號…／收到請回傳末五碼">${esc(cfg.payInfo)}</textarea><label for="cn">客人追蹤頁的公告</label><textarea id="cn" rows="3">${esc(cfg.notice||'')}</textarea>
   <h3 style="margin:18px 0 4px">網站下單</h3>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="co" style="width:22px;min-height:22px"${cfg.orderOpen?' checked':''}> 開放客人在網站下單</label>
   <p class="muted" style="margin:4px 0">下單網址：<a href="/order/" target="_blank">${esc(location.origin)}/order/</a>　沒勾的話，客人打開只會看到「目前沒有開放下單」。</p><p class="muted" style="margin:4px 0">目前開放網站下單的商品：${sortedP().filter(p=>p.web&&!p.off&&!p.done).map(p=>esc(p.name)+(p.twd>0?'':'（⚠️ 沒填台幣售價，不會顯示）')+((p.webVariants||[]).length?'：'+esc(p.webVariants.join('、')):'')).join('；')||'<b>還沒有</b>，到下面的商品勾選「開放客人在網站下單這個商品」'}</p>
@@ -488,11 +489,11 @@ function vSetup(){
   <div class="row" style="margin-bottom:0"><button class="pri" id="csave">儲存設定</button></div></div>
   <h2>商品</h2><p class="muted">用 ↑ ↓ 調整順序，採購頁和新增訂單頁都會照這個順序排。</p>${sortedP().map(p=>pForm(p)).join('')}<div class="row"><button id="padd">＋ 新增商品</button></div><h2>搬家</h2><div class="set"><p class="muted">把全部商品、訂單和設定匯出成一段文字，貼到新網站的「匯入資料」就能搬過去。</p><div class="row" style="margin-top:0"><button id="exportall">匯出全部資料</button></div><label for="impt" style="display:block;font-size:14px;color:var(--mute);margin:12px 0 4px">匯入資料（把舊網站匯出的文字貼在這裡）</label><textarea id="impt" rows="3" placeholder="貼上匯出的文字"></textarea><div class="row" style="margin-bottom:0"><button class="pri" id="importall">匯入</button></div></div><div style="height:30px"></div>`;
 }
-const pForm=p=>`<div class="set form" data-pf="${esc(p.id)}"><div class="three"><div><label>商品名稱</label><input name="name" value="${esc(p.name)}"></div><div><label>港幣進價</label><input name="hkd" inputmode="decimal" value="${esc(p.hkd??'')}"></div><div><label>台幣售價</label><input name="twd" inputmode="decimal" value="${esc(p.twd??'')}"></div></div><label>款式／成員（用空白分開，不分款就留空）</label><input name="variants" value="${esc((p.variants||[]).join(' '))}"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="maybe" style="width:22px;min-height:22px"${p.maybe?' checked':''}> 還在報價：這個商品的訂單全部算「可能」，先不分配</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="off" style="width:22px;min-height:22px"${p.off?' checked':''}> 拿掉這個商品：採購頁、新增訂單、金額和客人頁都不顯示（之後可以再打勾取消）</label><div class="webbox"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="web" style="width:22px;min-height:22px"${p.web?' checked':''}> 🛒 開放客人在網站下單這個商品</label><label>網站上只開放這些成員（空白＝全部成員都開放）</label><input name="webv" placeholder="例如：喆 漢 秀" value="${esc((p.webVariants||[]).join(' '))}"></div><div class="row" style="margin-bottom:0"><button class="pri" data-psave="${esc(p.id)}">儲存</button><button data-pmove="${esc(p.id)}" data-dir="-1" aria-label="往上移">↑ 上移</button><button data-pmove="${esc(p.id)}" data-dir="1" aria-label="往下移">↓ 下移</button><button class="danger" data-pdel="${esc(p.id)}">刪除商品</button></div></div>`;
+const pForm=p=>`<div class="set form" data-pf="${esc(p.id)}"><div class="three"><div><label>商品名稱</label><input name="name" value="${esc(p.name)}"></div><div><label>${CN()}進價</label><input name="hkd" inputmode="decimal" value="${esc(p.hkd??'')}"></div><div><label>台幣售價</label><input name="twd" inputmode="decimal" value="${esc(p.twd??'')}"></div></div><label>款式／成員（用空白分開，不分款就留空）</label><input name="variants" value="${esc((p.variants||[]).join(' '))}"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="maybe" style="width:22px;min-height:22px"${p.maybe?' checked':''}> 還在報價：這個商品的訂單全部算「可能」，先不分配</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="off" style="width:22px;min-height:22px"${p.off?' checked':''}> 拿掉這個商品：採購頁、新增訂單、金額和客人頁都不顯示（之後可以再打勾取消）</label><div class="webbox"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="web" style="width:22px;min-height:22px"${p.web?' checked':''}> 🛒 開放客人在網站下單這個商品</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="stk" style="width:22px;min-height:22px"${p.stock?' checked':''}> 只賣現貨：已買到的被訂完，網站上就顯示「已售完」</label><label>網站上只開放這些成員（空白＝全部成員都開放）</label><input name="webv" placeholder="例如：喆 漢 秀" value="${esc((p.webVariants||[]).join(' '))}"></div><div class="row" style="margin-bottom:0"><button class="pri" data-psave="${esc(p.id)}">儲存</button><button data-pmove="${esc(p.id)}" data-dir="-1" aria-label="往上移">↑ 上移</button><button data-pmove="${esc(p.id)}" data-dir="1" aria-label="往下移">↓ 下移</button><button class="danger" data-pdel="${esc(p.id)}">刪除商品</button></div></div>`;
 async function saveP(id){
   const f=document.querySelector(`[data-pf="${CSS.escape(id)}"]`),g=n=>f.querySelector(`[name=${n}]`).value.trim();
   const num=s=>s===''?null:Number(s);const p=prod(id);
-  const body={name:g('name')||'未命名商品',hkd:num(g('hkd')),twd:num(g('twd')),variants:g('variants').split(/[\s,，、]+/).filter(Boolean),maybe:f.querySelector('[name=maybe]').checked,off:f.querySelector('[name=off]').checked,web:f.querySelector('[name=web]').checked,webVariants:g('webv').split(/[\s,，、]+/).filter(Boolean),sort:p?.sort??products.length+1,bought:p?.bought||{},done:!!p?.done};
+  const body={name:g('name')||'未命名商品',hkd:num(g('hkd')),twd:num(g('twd')),variants:g('variants').split(/[\s,，、]+/).filter(Boolean),maybe:f.querySelector('[name=maybe]').checked,off:f.querySelector('[name=off]').checked,stock:f.querySelector('[name=stk]').checked,web:f.querySelector('[name=web]').checked,webVariants:g('webv').split(/[\s,，、]+/).filter(Boolean),sort:p?.sort??products.length+1,bought:p?.bought||{},done:!!p?.done};
   try{await db.doc('products/'+id).set(body);toast('商品已儲存')}catch(e){fail(e)}
 }
 
@@ -571,7 +572,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='fcancel'){draft=null;location.hash='orders';return}
   if(b.id==='fdel'){if(!delArm){delArm=true;b.textContent='再按一次確定刪除';return}const did=draft.id;delArm=false;db.doc('orders/'+did).delete().catch(fail);draft=null;toast('已刪除');location.hash='orders';return}
   if(ds.ship){try{await db.doc('orders/'+ds.ship).update({status:'已出貨'});toast('已標記出貨')}catch(er){fail(er)}return}
-  if(b.id==='csave'){if(!got.c)return toast('設定還在載入，請稍等再按');setDirty=false;const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,payInfo:$('#cp').value,notice:$('#cn').value.trim(),orderOpen:$('#co').checked,dmHandle:$('#cd').value.trim().replace(/^@/,''),orderLimit:Math.max(0,parseInt($('#cl').value,10)||0),orderNotice:$('#cg').value.trim(),trk:{full:$('#tk1').value,part:$('#tk2').value,none:$('#tk3').value}});toast('設定已儲存');render()}catch(er){fail(er)}return}
+  if(b.id==='csave'){if(!got.c)return toast('設定還在載入，請稍等再按');setDirty=false;const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,cur:$('#ccur').value,payInfo:$('#cp').value,notice:$('#cn').value.trim(),orderOpen:$('#co').checked,dmHandle:$('#cd').value.trim().replace(/^@/,''),orderLimit:Math.max(0,parseInt($('#cl').value,10)||0),orderNotice:$('#cg').value.trim(),trk:{full:$('#tk1').value,part:$('#tk2').value,none:$('#tk3').value}});toast('設定已儲存');render()}catch(er){fail(er)}return}
   if(ds.psave){await saveP(ds.psave);return vSetup()}
   if(ds.pmove){
     const list=sortedP(),i=list.findIndex(p=>p.id===ds.pmove),j=i+(+ds.dir);
@@ -632,13 +633,14 @@ function pubPayload(o,A){const I=info(o,A);
     amt:I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due)}}
 function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(doSync,2500)}
 function flushPub(){if(pubTimer){clearTimeout(pubTimer);pubTimer=null;doSync()}}
+function pendQ(pid,v){let n=0;for(const r of reqs)if(r.status==='pending')for(const it of r.items||[])if(it.p===pid&&(it.v||'_')===v)n+=it.q||0;return n}
 async function doSync(){pubTimer=null;{
   if(tripped||!db||!CAMP||!pubGot||!got.p||!got.o||!got.c)return;const A=alloc(),ops=[],live=new Set();
   const byOid={};for(const t in pubs)if(pubs[t]&&pubs[t].oid)byOid[pubs[t].oid]=t;const oids=new Set(orders.map(o=>o.id));
   for(const o of orders){if(o.personal)continue;let t=o.pub;if(!t){t=byOid[o.id]||rid();ops.push(['update','orders/'+o.id,{pub:t}])}live.add(t);
     const d=pubPayload(o,A),old=pubs[t];if(!old||stab(old)!==stab(d))ops.push(['set','public/'+t,{...d,up:Date.now()}])}
   const cat={v:2,kind:'catalog',cid:CID,open:!!cfg.orderOpen,title:cfg.title||'',notice:cfg.orderNotice||'',dm:cfg.dmHandle||'',limit:Number(cfg.orderLimit)||0,
-    products:sortedP().filter(p=>p.web&&!p.off&&!p.done&&p.twd>0).map(p=>{const all=(p.variants||[]).length?p.variants:['_'],w=(p.webVariants||[]).filter(v=>all.includes(v));return{id:p.id,name:p.name,twd:p.twd,variants:w.length?w:all}})};
+    products:sortedP().filter(p=>p.web&&!p.off&&!p.done&&p.twd>0).map(p=>{const all=(p.variants||[]).length?p.variants:['_'],w=(p.webVariants||[]).filter(v=>all.includes(v));const vs=w.length?w:all;return{id:p.id,name:p.name,twd:p.twd,variants:vs,...(p.stock?{left:Object.fromEntries(vs.map(v=>[v,Math.max(0,(A.left[p.id+'|'+v]||0)-pendQ(p.id,v))]))}:{})}})};
   const site={v:2,kind:'site',cid:CID,t:cfg.title||'',nt:cfg.notice||''};
   const put=(name,d)=>{live.add(name);if(!pubs[name]||stab(pubs[name])!==stab(d))ops.push(['set','public/'+name,{...d,up:Date.now()}])};
   put('site_'+CID,site);put('cat_'+CID,cat);if(CAMP.legacy)put('site',site);
