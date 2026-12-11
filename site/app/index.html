@@ -634,7 +634,14 @@ const fdb={
   batch:async items=>{const b=writeBatch(fs);for(const[p,d]of items)b.set(doc(fs,...sp(p).split('/')),d);await b.commit()}
 };
 let unsubs=[],legacyDone=false,pubs={},pubGot=false,pubTimer=null;
-const BV=4,dlog={};// 每次改到公開資料的算法就 +1，舊分頁看到新版本會自己停下
+// 版本號＝部署時間（每次部署自動變大）；舊分頁看到比自己新的版本寫過的資料，就停下不寫
+const BV=Math.max(4,Number(APP_VER)||0),wrote={};
+let verAt=0;
+async function verFresh(){if(APP_VER==='__VER__'||Date.now()-verAt<60000)return true;
+  try{const v=(await (await fetch('/app/version.txt',{cache:'no-store'})).text()).trim();verAt=Date.now();
+    if(v&&v!==APP_VER){tripped=true;$('#stat').textContent='⚠️ 網站有新版本，請重新整理這一頁。（這一頁已暫停背景同步）';const busy=pendN>0||draft||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(!busy)location.reload();return false}}catch(e){}
+  return true}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')verAt=0});
 const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>k!=='up'&&k!=='bv').map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v??null);
 const rid=()=>{const a=crypto.getRandomValues(new Uint8Array(18));return [...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
 function pubPayload(o,A){const I=info(o,A);
@@ -645,6 +652,7 @@ function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(doSync,2500)}
 function flushPub(){if(pubTimer){clearTimeout(pubTimer);pubTimer=null;doSync()}}
 function pendQ(pid,v){let n=0;for(const r of reqs)if(r.status==='pending')for(const it of r.items||[])if(it.p===pid&&(it.v||'_')===v)n+=it.q||0;return n}
 async function doSync(){pubTimer=null;{
+  if(!(await verFresh()))return;
   if(tripped||!db||!CAMP||!pubGot||!got.p||!got.o||!got.c)return;const A=alloc(),ops=[],live=new Set();
   const byOid={};for(const t in pubs)if(pubs[t]&&pubs[t].oid)byOid[pubs[t].oid]=t;const oids=new Set(orders.map(o=>o.id));
   for(const o of orders){if(o.personal)continue;let t=o.pub;if(!t){t=byOid[o.id]||rid();ops.push(['update','orders/'+o.id,{pub:t}])}live.add(t);
@@ -658,7 +666,8 @@ async function doSync(){pubTimer=null;{
   const idx={v:2,kind:'index',cid:'*',list:camps.filter(c=>c.open).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(c=>({id:c.id,title:c.title||''}))};put('campaigns',idx);
   const mine=d=>d&&d.cid===CID;
   for(const t in pubs){if(live.has(t)||!mine(pubs[t]))continue;const ow=pubs[t]&&orders.find(o=>o.id===pubs[t].oid);if(ow&&!ow.personal&&!ow.pub)continue;ops.push(['delete','public/'+t])}
-  const t0=Date.now();for(const o of ops){const k=o[1];(dlog[k]=(dlog[k]||[]).filter(x=>t0-x<300000)).push(t0);if(dlog[k].length>8){tripped=true;$('#stat').textContent='⚠️ 同一筆資料一直被重複改寫（可能有另一個舊版分頁開著），已暫停背景同步。請把其他分頁關掉、重新整理這一頁。';console.error('ping-pong',k);return}}
+  // 同一筆資料被寫回「一模一樣的內容」4 次以上＝有別的分頁一直把它改回去（互蓋），停下來
+  const t0=Date.now();for(const o of ops){if(o[0]!=='set')continue;const k=o[1]+'\u0000'+stab(o[2]);(wrote[k]=(wrote[k]||[]).filter(x=>t0-x<600000)).push(t0);if(wrote[k].length>=4){tripped=true;$('#stat').textContent='⚠️ 同一筆資料一直被改回去（可能有另一個舊版分頁開著），已暫停背景同步。請把其他分頁關掉、重新整理這一頁。';console.error('ping-pong',o[1]);return}}
   for(const o of ops)if(o[0]==='set'&&o[1].startsWith('public/'))o[2].bv=BV;
   try{for(let i=0;i<ops.length;i+=400)await db.ops(ops.slice(i,i+400))}catch(er){console.warn('public sync',er)}
 }}
