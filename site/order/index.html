@@ -97,10 +97,10 @@ async function enter(id){
   CID=id;cart={};M.innerHTML='<p class="muted" style="text-align:center">讀取中…</p>';cat=await loadCat(id);head();
   if(!cat)return fail('下單頁暫時打不開');
   if(!cat.open)return M.innerHTML=`<div class="card big"><b>這個檔期目前沒有開放網站下單</b><p class="muted">有需要的話請直接私訊我們。</p>${dmBtn()}${myList()}</div>`;
-  if(!cat.products.length)return M.innerHTML=`<div class="card big"><b>目前沒有可以下單的商品</b></div>`;
+  if(!cat.products.length)return M.innerHTML=`<div class="card big"><b>目前沒有可以下單的商品</b><p class="muted">有需要的話請直接私訊我們。</p>${dmBtn()}${myList()}${camps.length>1?'<button id="chg" style="margin-top:10px">換一個檔期</button>':''}</div>`;
   vPick();scrollTo(0,0);
 }
-function head(){if(cat&&cat.title){$('#t').textContent=cat.title;document.title=cat.title+'・下單'}}
+function head(){$('#sub').textContent='選好商品送出，再私訊代碼給我們就完成囉 ♡';if(cat&&cat.title){$('#t').textContent=cat.title;document.title=cat.title+'・下單'}}
 
 /* ---------- 選商品 ---------- */
 function vPick(){
