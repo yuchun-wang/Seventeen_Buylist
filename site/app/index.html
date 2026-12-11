@@ -634,7 +634,7 @@ const fdb={
   batch:async items=>{const b=writeBatch(fs);for(const[p,d]of items)b.set(doc(fs,...sp(p).split('/')),d);await b.commit()}
 };
 let unsubs=[],legacyDone=false,pubs={},pubGot=false,pubTimer=null;
-const BV=3,dlog={};
+const BV=4,dlog={};// 每次改到公開資料的算法就 +1，舊分頁看到新版本會自己停下
 const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>k!=='up'&&k!=='bv').map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v??null);
 const rid=()=>{const a=crypto.getRandomValues(new Uint8Array(18));return [...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
 function pubPayload(o,A){const I=info(o,A);
