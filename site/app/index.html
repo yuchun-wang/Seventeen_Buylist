@@ -562,6 +562,7 @@ document.addEventListener('click',async e=>{
   if(ds.done){const p=prod(ds.done);try{await db.doc('products/'+p.id).update({done:!p.done})}catch(er){fail(er)}return}
   if(ds.camp)return enter(ds.camp);
   if(b.id==='campnew')return newCamp(b);
+  if(b.id==='dimport')return legacyImport(b);
   if(ds.f){fst=ds.f;return oList()}
   if(ds.rok)return reqAct('o',ds.rok,b);if(ds.rmerge)return reqAct('m',ds.rmerge,b);if(ds.rno)return reqAct('n',ds.rno,b);
   if(ds.fb!=null){fbuy=fbuy===ds.fb?'':ds.fb;return oList()}
@@ -685,17 +686,28 @@ document.addEventListener('click',async e=>{
 let gUnsubs=[],authUser=null,GEN=0;
 const errF=(timer)=>er=>{clearTimeout(timer);if(er&&er.code==='permission-denied'){signOut(auth);loginView((authUser&&authUser.email||'')+' 這個帳號沒有權限，請換 Ruby 或 Hunghua 的 Google 帳號登入。')}else if(er&&er.code==='resource-exhausted')$('#stat').textContent='⚠️ 今天的免費額度用完了，暫時讀不到最新資料（台灣時間下午 4 點後恢復）';else $('#stat').textContent='資料讀取中斷，請重新整理頁面。（'+(er&&er.code||'')+'）'};
 function syncCamp(){if(!CAMP||tripped||!db)return;const t=cfg.title||CAMP.title||'',o=!!cfg.orderOpen;if(CAMP.title!==t||!!CAMP.open!==o){CAMP.title=t;CAMP.open=o;db.doc('campaigns/'+CID).set({title:t,open:o},true).catch(fail)}}
+let impArm=false;
+// 匯入 Notion 舊團：只寫 campaigns/{id}，用固定 id，重按會覆蓋同一份資料
+async function legacyImport(b){
+  if(!impArm){impArm=true;b.textContent='確定匯入？';return}
+  impArm=false;b.disabled=true;b.textContent='匯入中…';
+  try{const d=await (await fetch('/app/legacy-import.json',{cache:'no-store'})).json();
+    const ops=d.campaigns.map(c=>['set','campaigns/'+c.id,{title:c.title,open:false,imported:true,createdAt:Date.parse(c.month+'-01T00:00:00+08:00'),month:c.month,partner:c.partner,status:c.status,rates:c.rates,summary:c.summary,expenses:c.expenses,selfUse:c.selfUse||null}]);
+    await db.ops(ops);toast(`已匯入 ${ops.length} 團`)}catch(e){fail(e);b.disabled=false;b.textContent='匯入舊團'}
+}
 function showCamps(){
   view='camp';$('#nav').hidden=true;$('#ttl').textContent='選擇檔期';$('#stat').textContent='';
-  const L=[...camps].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const L=[...camps].filter(c=>!c.imported).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));const nImp=camps.filter(c=>c.imported).length;
   V.innerHTML=`<h2>檔期</h2><p class="lede">每一檔的商品、訂單、採購紀錄和設定都分開存。客人的追蹤連結不受影響。</p>
     ${L.map(c=>`<article class="slip"><div class="top"><div><b class="cust">${esc(c.title||'（沒有名稱）')}</b><div class="muted">${c.open?'🛒 開放網站下單中':'沒有開放網站下單'}${c.id===CID?' ・ 目前這一檔':''}</div></div><button class="pri" data-camp="${esc(c.id)}" style="white-space:nowrap">進入</button></div></article>`).join('')||'<p class="empty">還沒有檔期</p>'}
-    <h2>開新檔期</h2><div class="set form"><label for="cnew">檔期名稱</label><input id="cnew" placeholder="例如 202703 ○○○ 香港快閃"><p class="muted" style="margin:6px 0">新檔期從空白開始，商品要到「設定」自己新增。匯率、私訊帳號、匯款資訊、追蹤訊息範本會沿用目前這一檔的設定。</p><div class="row" style="margin-bottom:0"><button class="pri" id="campnew">建立並進入</button></div></div><div style="height:30px"></div>`;
+    <h2>開新檔期</h2><div class="set form"><label for="cnew">檔期名稱</label><input id="cnew" placeholder="例如 202703 ○○○ 香港快閃"><p class="muted" style="margin:6px 0">新檔期從空白開始，商品要到「設定」自己新增。匯率、私訊帳號、匯款資訊、追蹤訊息範本會沿用目前這一檔的設定。</p><div class="row" style="margin-bottom:0"><button class="pri" id="campnew">建立並進入</button></div></div>
+    <h2>匯入 Notion 舊團</h2><div class="set"><p class="muted">把 Notion「代購生意」裡 14 個已核對過的舊團（202508～202606）存進資料庫，之後給儀表板用。舊團不會出現在上面的檔期列表，也不影響現在的訂單。${nImp?`目前已匯入 ${nImp} 團；再按一次會用同一份資料覆蓋。`:''}</p><div class="row" style="margin-bottom:0"><button class="pri" id="dimport">${nImp?'重新匯入舊團':'匯入舊團'}</button></div></div><div style="height:30px"></div>`;
 }
 function pickCamp(){
   let want=new URLSearchParams(location.search).get('c');if(!want){try{want=localStorage.getItem('cid')}catch(e){}}
-  if(want&&camps.some(c=>c.id===want))return enter(want);
-  if(camps.length===1)return enter(camps[0].id);
+  const live=camps.filter(c=>!c.imported);
+  if(want&&live.some(c=>c.id===want))return enter(want);
+  if(live.length===1)return enter(live[0].id);
   showCamps();
 }
 function enter(id){
