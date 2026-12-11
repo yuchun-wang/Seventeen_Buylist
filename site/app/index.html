@@ -43,12 +43,6 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 .kpi span{display:block;font-size:13px;color:var(--mute)}.kpi b{font-size:22px;font-variant-numeric:tabular-nums}
 .kpi.hi{background:var(--rosebg);border-color:transparent}
 .dfil{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 0}.dfil>span{font-size:13px;color:var(--mute)}
-.dbars{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:10px 0}
-.dbar{display:grid;grid-template-columns:minmax(0,18em) 1fr 6.5em;gap:10px;align-items:center;padding:4px 0;font-size:14px}
-.dbar .dbn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
-.dbar .dbt{height:14px;display:flex;align-items:center}.dbar .dbf{height:14px;background:var(--rose);border-radius:0 4px 4px 0;min-width:2px}
-.dbar .dbv{text-align:right;font-variant-numeric:tabular-nums}
-.dbar:hover .dbn{color:var(--ink)}
 .dtab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 .dtab th,.dtab td{padding:6px 6px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
 .dtab th:first-child,.dtab td:first-child{text-align:left;white-space:normal}
@@ -59,7 +53,6 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 .dcard summary::-webkit-details-marker{display:none}
 .dcard summary b{font-weight:700}.dcard .tag{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:4px;color:var(--mute);white-space:nowrap}
 .dcard .pr{font-variant-numeric:tabular-nums;white-space:nowrap}
-@media (max-width:560px){.dbar{grid-template-columns:minmax(0,7em) 1fr 5.5em}}
 </style>
 <header><img class="ill" src="/deco.svg" alt="">
 <div class="wrap"><h1 id="ttl">代購訂單</h1><p>進貨看「採購」，接單看「訂單」，兩個人同時開也會即時同步<span id="who"></span></p></div></header>
@@ -739,7 +732,6 @@ function vDash(){
   const nImp=camps.filter(c=>c.imported).length;
   const chip=(k,v,lab,cur)=>`<button class="chip${cur===v?' on':''}" data-${k}="${esc(v)}">${esc(lab)}</button>`;
   const noP=camps.some(c=>!c.partner);
-  const maxAbs=Math.max(1,...T.map(([,t])=>Math.abs(t.profit)));
   const stLab=v=>(DST.find(x=>x[0]===v)||[])[1]||'';
   V.innerHTML=`<div class="row" style="margin:14px 0 0"><button id="dback">← 回到${CAMP?'這一檔':'檔期列表'}</button></div>
   <h2>儀表板</h2>
@@ -747,8 +739,7 @@ function vDash(){
   <div class="dfil"><span>狀態</span><div class="chips">${chip('ds','all','全部',dS)}${DST.map(([v,l])=>chip('ds',v,v,dS)).join('')}</div></div>
   <div class="kpis"><div class="kpi"><span>營收</span><b>${money(rev)}</b></div><div class="kpi"><span>成本</span><b>${money(cost)}</b></div><div class="kpi"><span>雜支</span><b>${money(exp)}</b></div><div class="kpi hi"><span>利潤</span><b>${dm(profit)}</b></div><div class="kpi hi"><span>每人一半</span><b>${dm(profit/2)}</b></div><div class="kpi"><span>團數</span><b>${L.length}</b></div></div>
   <p class="muted">營收＝商品售價＋加收運費；利潤＝營收－成本－雜支，兩人對分。自用不算在內。${T.some(([,t])=>!t.has)?'沒有數字的檔期：進入那一檔一次，就會自動更新。':''}</p>
-  ${T.length?`<h3 style="margin:18px 0 4px">每一團的利潤</h3><div class="dbars" role="img" aria-label="每一團的利潤長條圖，數字見下方表格">${T.map(([c,t])=>`<div class="dbar" title="${esc(c.title)}：營收 ${money(t.rev)}／成本 ${money(t.cost)}／雜支 ${money(t.exp)}／利潤 ${dm(t.profit)}"><span class="dbn">${esc(camMonth(c)||'')} ${esc((c.title||'').replace(/^\d{6}(-\d{1,2})?\s*/,''))}</span><span class="dbt">${t.profit>0?`<span class="dbf" style="width:${(t.profit/maxAbs*100).toFixed(1)}%"></span>`:''}</span><span class="dbv">${t.has?dm(t.profit):'—'}</span></div>`).join('')}</div>`:''}
-  <h3 style="margin:18px 0 4px">明細</h3>
+  <h3 style="margin:18px 0 4px">每一團</h3>
   ${T.map(([c,t])=>dCard(c,t,stLab)).join('')||'<p class="empty">沒有符合的檔期</p>'}
   <h2>匯入 Notion 舊團</h2><div class="set"><p class="muted">把 Notion「代購生意」裡 14 個已核對過的舊團（202508～202606）匯入成唯讀檔期，只用在儀表板，不會出現在檔期列表，也不影響現在的訂單。${nImp?`目前已匯入 ${nImp} 團；再按一次會用同一份資料覆蓋（你在這裡改過的合夥人、狀態、雜支也會被蓋掉）。`:''}</p><div class="row" style="margin-bottom:0"><button class="pri" id="dimport">${impArm?'確定匯入？':nImp?'重新匯入舊團':'匯入舊團'}</button></div></div><div style="height:30px"></div>`;
   for(const d of V.querySelectorAll('details[data-cid]'))d.addEventListener('toggle',()=>{d.open?dOpen.add(d.dataset.cid):dOpen.delete(d.dataset.cid)});
