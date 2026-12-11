@@ -47,6 +47,7 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 .dtab th,.dtab td{padding:6px 6px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
 .dtab th:first-child,.dtab td:first-child{text-align:left;white-space:normal}
 .dtab thead th{border-top:0;color:var(--mute);font-weight:500;font-size:13px}
+.dcmp td:first-child{min-width:13em}.dcmp th:first-child,.dcmp td:first-child{position:sticky;left:0;background:var(--card);z-index:1;box-shadow:1px 0 0 var(--line)}@media (max-width:560px){.dcmp td:first-child{min-width:9.5em;max-width:9.5em}}.dcmp th:nth-child(2),.dcmp td:nth-child(2){padding-left:10px}.dcmp a{color:var(--ink);text-decoration:none}.dcmp a:hover{text-decoration:underline}.dtab tfoot td{border-top:2px solid var(--line)}
 .dscroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 10px;margin:10px 0}
 .dcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:10px 0}
 .dcard summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
@@ -581,6 +582,7 @@ document.addEventListener('click',async e=>{
   if(ds.done){const p=prod(ds.done);try{await db.doc('products/'+p.id).update({done:!p.done})}catch(er){fail(er)}return}
   if(ds.camp)return enter(ds.camp);
   if(ds.dp){dP=ds.dp;return vDash()}if(ds.ds){dS=ds.ds;return vDash()}
+  if(ds.djump){e.preventDefault();const d=V.querySelector(`details[data-cid="${CSS.escape(ds.djump)}"]`);if(d){d.open=true;dOpen.add(ds.djump);d.scrollIntoView({behavior:'smooth',block:'start'})}return}
   if(b.id==='dimport')return dashImport(b);if(b.id==='dback')return dashBack();
   if(ds.dsave)return dashSave(ds.dsave,b);
   if(b.id==='campnew')return newCamp(b);
@@ -725,7 +727,7 @@ function showDash(){view='dash';$('#nav').hidden=true;$('#ttl').textContent='儀
 function dashBack(){if(CAMP){$('#nav').hidden=false;view=['buy','orders','req','new','pack','setup'].includes(location.hash.slice(1))?location.hash.slice(1):'orders';render()}else showCamps()}
 function dashRefresh(){const ae=document.activeElement;if(ae&&V.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;vDash()}
 function vDash(){
-  const all=[...camps].sort((a,b)=>camMonth(a).localeCompare(camMonth(b))||(a.createdAt||0)-(b.createdAt||0));
+  const all=[...camps].sort((a,b)=>camMonth(b).localeCompare(camMonth(a))||(b.createdAt||0)-(a.createdAt||0));
   const L=all.filter(c=>(dP==='all'||(dP==='none'?!c.partner:c.partner===dP))&&(dS==='all'||(c.status||'')===dS));
   const T=L.map(c=>[c,camT(c)]);const sum=k=>T.reduce((a,[,t])=>a+t[k],0);
   const rev=sum('rev'),cost=sum('cost'),exp=sum('exp'),profit=sum('profit');
@@ -739,7 +741,8 @@ function vDash(){
   <div class="dfil"><span>狀態</span><div class="chips">${chip('ds','all','全部',dS)}${DST.map(([v,l])=>chip('ds',v,v,dS)).join('')}</div></div>
   <div class="kpis"><div class="kpi"><span>營收</span><b>${money(rev)}</b></div><div class="kpi"><span>成本</span><b>${money(cost)}</b></div><div class="kpi"><span>雜支</span><b>${money(exp)}</b></div><div class="kpi hi"><span>利潤</span><b>${dm(profit)}</b></div><div class="kpi hi"><span>每人一半</span><b>${dm(profit/2)}</b></div><div class="kpi"><span>團數</span><b>${L.length}</b></div></div>
   <p class="muted">營收＝商品售價＋加收運費；利潤＝營收－成本－雜支，兩人對分。自用不算在內。${T.some(([,t])=>!t.has)?'沒有數字的檔期：進入那一檔一次，就會自動更新。':''}</p>
-  <h3 style="margin:18px 0 4px">每一團</h3>
+  ${T.length?`<h3 style="margin:18px 0 4px">各團比較</h3><p class="muted" style="margin:0">點團名可以跳到下面的明細。手機上表格可以左右滑。</p><div class="dscroll"><table class="dtab dcmp"><thead><tr><th>團</th><th>利潤</th><th>每人</th><th>營收</th><th>成本</th><th>雜支</th><th>合夥人</th><th>狀態</th></tr></thead><tbody>${T.map(([c,t])=>`<tr><td><a href="#" data-djump="${esc(c.id)}">${esc(c.title||'（沒有名稱）')}</a></td>${t.has?`<td><b>${dm(t.profit)}</b></td><td>${dm(t.profit/2)}</td><td>${money(t.rev)}</td><td>${money(t.cost)}</td><td>${money(t.exp)}</td>`:'<td colspan="5" style="text-align:left" class="muted">還沒有資料</td>'}<td>${esc(c.partner||'—')}</td><td>${esc(c.status||'—')}</td></tr>`).join('')}</tbody><tfoot><tr><td><b>合計</b></td><td><b>${dm(profit)}</b></td><td><b>${dm(profit/2)}</b></td><td><b>${money(rev)}</b></td><td><b>${money(cost)}</b></td><td><b>${money(exp)}</b></td><td></td><td></td></tr></tfoot></table></div>`:''}
+  <h3 style="margin:18px 0 4px">每一團明細</h3>
   ${T.map(([c,t])=>dCard(c,t,stLab)).join('')||'<p class="empty">沒有符合的檔期</p>'}
   <h2>匯入 Notion 舊團</h2><div class="set"><p class="muted">把 Notion「代購生意」裡 14 個已核對過的舊團（202508～202606）匯入成唯讀檔期，只用在儀表板，不會出現在檔期列表，也不影響現在的訂單。${nImp?`目前已匯入 ${nImp} 團；再按一次會用同一份資料覆蓋（你在這裡改過的合夥人、狀態、雜支也會被蓋掉）。`:''}</p><div class="row" style="margin-bottom:0"><button class="pri" id="dimport">${impArm?'確定匯入？':nImp?'重新匯入舊團':'匯入舊團'}</button></div></div><div style="height:30px"></div>`;
   for(const d of V.querySelectorAll('details[data-cid]'))d.addEventListener('toggle',()=>{d.open?dOpen.add(d.dataset.cid):dOpen.delete(d.dataset.cid)});
