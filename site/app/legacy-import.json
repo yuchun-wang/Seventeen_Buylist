@@ -1,0 +1,1027 @@
+{
+ "v": 1,
+ "source": "Notion 代購生意 Overall + 各團明細，2026-12-11 核對",
+ "campaigns": [
+  {
+   "id": "n202508houseparty",
+   "title": "202508 Miniteen House Party香港快閃",
+   "month": "2025-08",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "HKD": 4
+   },
+   "summary": {
+    "sales": 2250,
+    "shipFee": 0,
+    "cost": 1920,
+    "items": [
+     {
+      "n": "手機支架",
+      "q": 4,
+      "buy": 60,
+      "cur": "HKD",
+      "twd": 300,
+      "rev": 1200,
+      "cost": 960
+     },
+     {
+      "n": "勳手燈套",
+      "q": 1,
+      "buy": 180,
+      "cur": "HKD",
+      "twd": 760,
+      "rev": 760,
+      "cost": 720
+     },
+     {
+      "n": "壓克力吊飾A",
+      "q": 2,
+      "buy": 25,
+      "cur": "HKD",
+      "twd": 120,
+      "rev": 240,
+      "cost": 200
+     },
+     {
+      "n": "吊飾繩",
+      "q": 2,
+      "buy": 5,
+      "cur": "HKD",
+      "twd": 25,
+      "rev": 50,
+      "cost": 40
+     }
+    ]
+   },
+   "expenses": [],
+   "selfUse": {
+    "twd": 1540,
+    "note": "勳手燈套、勳手機支架、勳壓克力吊飾A、勳登山扣、吊飾繩（白）"
+   }
+  },
+  {
+   "id": "n202509incheon",
+   "title": "202509 New_仁川場週",
+   "month": "2025-09",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "KRW": 0.022727
+   },
+   "summary": {
+    "sales": 13230,
+    "shipFee": 0,
+    "cost": 11000,
+    "items": [
+     {
+      "n": "藍蹦蹦鑰匙圈",
+      "q": 8,
+      "buy": 18000,
+      "cur": "KRW",
+      "twd": 500,
+      "rev": 3910,
+      "cost": 3273
+     },
+     {
+      "n": "手燈娃",
+      "q": 7,
+      "buy": 25000,
+      "cur": "KRW",
+      "twd": 650,
+      "rev": 4550,
+      "cost": 3977
+     },
+     {
+      "n": "十週年小手燈",
+      "q": 3,
+      "buy": 22000,
+      "cur": "KRW",
+      "twd": 650,
+      "rev": 1950,
+      "cost": 1500
+     },
+     {
+      "n": "小卡包",
+      "q": 4,
+      "buy": 7000,
+      "cur": "KRW",
+      "twd": 200,
+      "rev": 800,
+      "cost": 636
+     },
+     {
+      "n": "大扇",
+      "q": 2,
+      "buy": 10000,
+      "cur": "KRW",
+      "twd": 350,
+      "rev": 650,
+      "cost": 455
+     },
+     {
+      "n": "手燈頭",
+      "q": 1,
+      "buy": 18000,
+      "cur": "KRW",
+      "twd": 500,
+      "rev": 500,
+      "cost": 409
+     },
+     {
+      "n": "小扇",
+      "q": 1,
+      "buy": 15000,
+      "cur": "KRW",
+      "twd": 400,
+      "rev": 400,
+      "cost": 341
+     },
+     {
+      "n": "自拍卡套",
+      "q": 1,
+      "buy": 18000,
+      "cur": "KRW",
+      "twd": 470,
+      "rev": 470,
+      "cost": 409
+     }
+    ]
+   },
+   "expenses": [
+    {
+     "type": "包材",
+     "twd": 50,
+     "note": ""
+    }
+   ],
+   "selfUse": {
+    "twd": 1337,
+    "note": "勳手燈頭、勳手燈娃、小卡包"
+   }
+  },
+  {
+   "id": "n202509hkweek",
+   "title": "202509 New_香港場週+奎便條紙",
+   "month": "2025-09",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "HKD": 4
+   },
+   "summary": {
+    "sales": 5450,
+    "shipFee": 0,
+    "cost": 4552,
+    "items": [
+     {
+      "n": "奎便條紙",
+      "q": 3,
+      "buy": 24,
+      "cur": "HKD",
+      "twd": 150,
+      "rev": 450,
+      "cost": 288
+     },
+     {
+      "n": "橘蹦蹦鑰匙圈",
+      "q": 2,
+      "buy": 180,
+      "cur": "HKD",
+      "twd": 900,
+      "rev": 1800,
+      "cost": 1440
+     },
+     {
+      "n": "橘蹦蹦鑰匙圈（貴版）",
+      "q": 1,
+      "buy": 186,
+      "cur": "HKD",
+      "twd": 900,
+      "rev": 900,
+      "cost": 744
+     },
+     {
+      "n": "背心",
+      "q": 1,
+      "buy": 520,
+      "cur": "HKD",
+      "twd": 2300,
+      "rev": 2300,
+      "cost": 2080
+     }
+    ]
+   },
+   "expenses": [],
+   "selfUse": null
+  },
+  {
+   "id": "n202509k11",
+   "title": "202509 Miniteen香港K11快閃",
+   "month": "2025-09",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "HKD": 4
+   },
+   "summary": {
+    "sales": 19040,
+    "shipFee": 0,
+    "cost": 15440,
+    "items": [
+     {
+      "n": "臂章",
+      "q": 4,
+      "buy": 60,
+      "cur": "HKD",
+      "twd": 300,
+      "rev": 1200,
+      "cost": 960
+     },
+     {
+      "n": "徽章",
+      "q": 6,
+      "buy": 65,
+      "cur": "HKD",
+      "twd": 320,
+      "rev": 1920,
+      "cost": 1560
+     },
+     {
+      "n": "胸針",
+      "q": 18,
+      "buy": 70,
+      "cur": "HKD",
+      "twd": 340,
+      "rev": 6120,
+      "cost": 5040
+     },
+     {
+      "n": "貼紙",
+      "q": 1,
+      "buy": 70,
+      "cur": "HKD",
+      "twd": 340,
+      "rev": 340,
+      "cost": 280
+     },
+     {
+      "n": "卡套",
+      "q": 5,
+      "buy": 100,
+      "cur": "HKD",
+      "twd": 500,
+      "rev": 2500,
+      "cost": 2000
+     },
+     {
+      "n": "PVC袋",
+      "q": 5,
+      "buy": 120,
+      "cur": "HKD",
+      "twd": 600,
+      "rev": 3000,
+      "cost": 2400
+     },
+     {
+      "n": "護照套",
+      "q": 1,
+      "buy": 130,
+      "cur": "HKD",
+      "twd": 650,
+      "rev": 650,
+      "cost": 520
+     },
+     {
+      "n": "多功能支架",
+      "q": 3,
+      "buy": 130,
+      "cur": "HKD",
+      "twd": 650,
+      "rev": 1950,
+      "cost": 1560
+     },
+     {
+      "n": "旋轉立牌",
+      "q": 1,
+      "buy": 200,
+      "cur": "HKD",
+      "twd": 1000,
+      "rev": 1000,
+      "cost": 800
+     },
+     {
+      "n": "3D變化卡",
+      "q": 1,
+      "buy": 80,
+      "cur": "HKD",
+      "twd": 360,
+      "rev": 360,
+      "cost": 320
+     }
+    ]
+   },
+   "expenses": [
+    {
+     "type": "包材",
+     "twd": 98,
+     "note": ""
+    }
+   ],
+   "selfUse": {
+    "twd": 2400,
+    "note": "PVC袋 勳榮、胸針 勳、護照套 勳、卡片場卡夾"
+   }
+  },
+  {
+   "id": "n202509popup",
+   "title": "202509-10 場週Pop-up香港快閃",
+   "month": "2025-09",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "HKD": 4
+   },
+   "summary": {
+    "sales": 8693,
+    "shipFee": 0,
+    "cost": 7800,
+    "items": [
+     {
+      "n": "立牌",
+      "q": 1,
+      "buy": 190,
+      "cur": "HKD",
+      "twd": 880,
+      "rev": 880,
+      "cost": 760
+     },
+     {
+      "n": "背心",
+      "q": 2,
+      "buy": 520,
+      "cur": "HKD",
+      "twd": 2300,
+      "rev": 4600,
+      "cost": 4160
+     },
+     {
+      "n": "背心-扣平台手續費",
+      "q": 1,
+      "buy": 520,
+      "cur": "HKD",
+      "twd": 2253,
+      "rev": 2253,
+      "cost": 2080
+     },
+     {
+      "n": "十週年小手燈",
+      "q": 1,
+      "buy": 200,
+      "cur": "HKD",
+      "twd": 960,
+      "rev": 960,
+      "cost": 800
+     }
+    ]
+   },
+   "expenses": [],
+   "selfUse": {
+    "twd": 1400,
+    "note": "8th CARAT LAND 拍立得套組、lucky draw、Follow Again 卡包、Right Here 卡包"
+   }
+  },
+  {
+   "id": "n202512fukuoka",
+   "title": "202512 New_福岡場週",
+   "month": "2025-12",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "JPY": 0.21
+   },
+   "summary": {
+    "sales": 6580,
+    "shipFee": 0,
+    "cost": 4956,
+    "items": [
+     {
+      "n": "拍立得貼紙",
+      "q": 2,
+      "buy": 400,
+      "cur": "JPY",
+      "twd": 100,
+      "rev": 200,
+      "cost": 168
+     },
+     {
+      "n": "小卡套",
+      "q": 3,
+      "buy": 1000,
+      "cur": "JPY",
+      "twd": 250,
+      "rev": 750,
+      "cost": 630
+     },
+     {
+      "n": "蹦蹦徽章吊飾-預",
+      "q": 7,
+      "buy": 1000,
+      "cur": "JPY",
+      "twd": 250,
+      "rev": 1750,
+      "cost": 1470
+     },
+     {
+      "n": "蹦蹦徽章吊飾",
+      "q": 11,
+      "buy": 1000,
+      "cur": "JPY",
+      "twd": 300,
+      "rev": 3300,
+      "cost": 2310
+     },
+     {
+      "n": "扭蛋",
+      "q": 1,
+      "buy": 600,
+      "cur": "JPY",
+      "twd": 180,
+      "rev": 180,
+      "cost": 126
+     },
+     {
+      "n": "扭蛋-綁物",
+      "q": 2,
+      "buy": 600,
+      "cur": "JPY",
+      "twd": 200,
+      "rev": 400,
+      "cost": 252
+     }
+    ]
+   },
+   "expenses": [],
+   "selfUse": {
+    "twd": 210,
+    "note": "蹦蹦徽章吊飾粉"
+   }
+  },
+  {
+   "id": "n202512seoul",
+   "title": "202512 HOLIDAY with MINITEEN首爾快閃",
+   "month": "2025-12",
+   "partner": "Sheena",
+   "status": "Closed",
+   "rates": {
+    "KRW": 0.021459
+   },
+   "summary": {
+    "sales": 26650,
+    "shipFee": 0,
+    "cost": 21437,
+    "items": [
+     {
+      "n": "聖誕花圈娃",
+      "q": 11,
+      "buy": 32000,
+      "cur": "KRW",
+      "twd": 850,
+      "rev": 9350,
+      "cost": 7554
+     },
+     {
+      "n": "聖誕裝小娃",
+      "q": 12,
+      "buy": 28000,
+      "cur": "KRW",
+      "twd": 750,
+      "rev": 9000,
+      "cost": 7210
+     },
+     {
+      "n": "杯墊",
+      "q": 10,
+      "buy": 18000,
+      "cur": "KRW",
+      "twd": 500,
+      "rev": 5000,
+      "cost": 3863
+     },
+     {
+      "n": "杯墊-親友折扣",
+      "q": 1,
+      "buy": 18000,
+      "cur": "KRW",
+      "twd": 450,
+      "rev": 450,
+      "cost": 386
+     },
+     {
+      "n": "卡套",
+      "q": 1,
+      "buy": 16000,
+      "cur": "KRW",
+      "twd": 450,
+      "rev": 450,
+      "cost": 343
+     },
+     {
+      "n": "卡套-降價",
+      "q": 6,
+      "buy": 16000,
+      "cur": "KRW",
+      "twd": 400,
+      "rev": 2400,
+      "cost": 2060
+     },
+     {
+      "n": "紙袋",
+      "q": 1,
+      "buy": 1000,
+      "cur": "KRW",
+      "twd": 0,
+      "rev": 0,
+      "cost": 21
+     }
+    ]
+   },
+   "expenses": [
+    {
+     "type": "其他",
+     "twd": 128,
+     "note": "包材＋運費"
+    }
+   ],
+   "selfUse": {
+    "twd": 730,
+    "note": "杯墊 勳、卡套 勳"
+   }
+  },
+  {
+   "id": "n202512sgmacau",
+   "title": "202512 Season Greeting上海快閃+Artist Made澳門快閃",
+   "month": "2025-12",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "CNY": 4.6,
+    "MOP": 4.2
+   },
+   "summary": {
+    "sales": 4600,
+    "shipFee": 450,
+    "cost": 4055,
+    "items": [
+     {
+      "n": "POP-UP Card",
+      "q": 1,
+      "buy": 69,
+      "cur": "CNY",
+      "twd": 400,
+      "rev": 400,
+      "cost": 317
+     },
+     {
+      "n": "寛行李袋",
+      "q": 1,
+      "buy": 890,
+      "cur": "MOP",
+      "twd": 4200,
+      "rev": 4200,
+      "cost": 3738
+     }
+    ]
+   },
+   "expenses": [
+    {
+     "type": "機票／船票",
+     "twd": 390,
+     "note": "香港到澳門船票 780 對分"
+    },
+    {
+     "type": "運費（當地端）",
+     "twd": 316,
+     "note": "香港端 HKD 77"
+    },
+    {
+     "type": "運費（集運端）",
+     "twd": 360,
+     "note": "BS"
+    }
+   ],
+   "selfUse": {
+    "twd": 3288,
+    "note": "勳碗盤組 2898＋船票 390"
+   }
+  },
+  {
+   "id": "n202601day6lisa",
+   "title": "202601 Day6香港場週+Lisa香港快閃店",
+   "month": "2026-01",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "HKD": 4.1
+   },
+   "summary": {
+    "sales": 3460,
+    "shipFee": 0,
+    "cost": 2944,
+    "items": [
+     {
+      "n": "Day6 ZIP Hoodie",
+      "q": 1,
+      "buy": 520,
+      "cur": "HKD",
+      "twd": 2400,
+      "rev": 2400,
+      "cost": 2132
+     },
+     {
+      "n": "Lisa 小手燈",
+      "q": 1,
+      "buy": 198,
+      "cur": "HKD",
+      "twd": 1060,
+      "rev": 1060,
+      "cost": 812
+     }
+    ]
+   },
+   "expenses": [],
+   "selfUse": null
+  },
+  {
+   "id": "n202602artistmade",
+   "title": "202602 Artist Made香港快閃",
+   "month": "2026-02",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "HKD": 4.1
+   },
+   "summary": {
+    "sales": 9100,
+    "shipFee": 1500,
+    "cost": 6560,
+    "items": [
+     {
+      "n": "勳地毯",
+      "q": 3,
+      "buy": 520,
+      "cur": "HKD",
+      "twd": 3000,
+      "rev": 9000,
+      "cost": 6396
+     },
+     {
+      "n": "購物袋",
+      "q": 2,
+      "buy": 20,
+      "cur": "HKD",
+      "twd": 50,
+      "rev": 100,
+      "cost": 164
+     }
+    ]
+   },
+   "expenses": [
+    {
+     "type": "運費（當地端）",
+     "twd": 381,
+     "note": "香港端 HKD 93"
+    },
+    {
+     "type": "運費（集運端）",
+     "twd": 960,
+     "note": "BS"
+    }
+   ],
+   "selfUse": {
+    "twd": 2132,
+    "note": "勳地毯"
+   }
+  },
+  {
+   "id": "n202602sanrio",
+   "title": "202602 三麗鷗香港711",
+   "month": "2026-02",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "HKD": 4.1
+   },
+   "summary": {
+    "sales": 940,
+    "shipFee": 0,
+    "cost": 628,
+    "items": [
+     {
+      "n": "限定款",
+      "q": 1,
+      "buy": 88,
+      "cur": "HKD",
+      "twd": 550,
+      "rev": 550,
+      "cost": 361
+     },
+     {
+      "n": "盲盒",
+      "q": 1,
+      "buy": 65,
+      "cur": "HKD",
+      "twd": 390,
+      "rev": 390,
+      "cost": 266
+     }
+    ]
+   },
+   "expenses": [],
+   "selfUse": null
+  },
+  {
+   "id": "n202602m711",
+   "title": "202602 Miniteen香港711",
+   "month": "2026-02",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "HKD": 4.1
+   },
+   "summary": {
+    "sales": 37850,
+    "shipFee": 0,
+    "cost": 32098,
+    "items": [
+     {
+      "n": "人偶鑰匙扣-預購",
+      "q": 8,
+      "buy": 105,
+      "cur": "HKD",
+      "twd": 520,
+      "rev": 4160,
+      "cost": 3444
+     },
+     {
+      "n": "磁鐵開瓶器-預購",
+      "q": 4,
+      "buy": 115,
+      "cur": "HKD",
+      "twd": 570,
+      "rev": 2280,
+      "cost": 1886
+     },
+     {
+      "n": "人偶鑰匙扣-第一天",
+      "q": 3,
+      "buy": 112,
+      "cur": "HKD",
+      "twd": 520,
+      "rev": 1560,
+      "cost": 1378
+     },
+     {
+      "n": "髮圈-第一天",
+      "q": 6,
+      "buy": 112,
+      "cur": "HKD",
+      "twd": 520,
+      "rev": 3120,
+      "cost": 2755
+     },
+     {
+      "n": "徽章-第一天",
+      "q": 2,
+      "buy": 59,
+      "cur": "HKD",
+      "twd": 280,
+      "rev": 560,
+      "cost": 484
+     },
+     {
+      "n": "人偶鑰匙扣",
+      "q": 15,
+      "buy": 112,
+      "cur": "HKD",
+      "twd": 540,
+      "rev": 8100,
+      "cost": 6888
+     },
+     {
+      "n": "磁鐵開瓶器",
+      "q": 1,
+      "buy": 123,
+      "cur": "HKD",
+      "twd": 610,
+      "rev": 610,
+      "cost": 504
+     },
+     {
+      "n": "髮圈",
+      "q": 22,
+      "buy": 112,
+      "cur": "HKD",
+      "twd": 540,
+      "rev": 11880,
+      "cost": 10102
+     },
+     {
+      "n": "徽章",
+      "q": 2,
+      "buy": 59,
+      "cur": "HKD",
+      "twd": 325,
+      "rev": 650,
+      "cost": 484
+     },
+     {
+      "n": "印章",
+      "q": 8,
+      "buy": 112,
+      "cur": "HKD",
+      "twd": 540,
+      "rev": 4320,
+      "cost": 3674
+     },
+     {
+      "n": "搖搖鑰匙扣",
+      "q": 1,
+      "buy": 123,
+      "cur": "HKD",
+      "twd": 610,
+      "rev": 610,
+      "cost": 504
+     }
+    ]
+   },
+   "expenses": [],
+   "selfUse": {
+    "twd": 861,
+    "note": "人偶鑰匙扣-勳、髮圈-勳"
+   }
+  },
+  {
+   "id": "n202603squad",
+   "title": "202603 小分隊香港快閃",
+   "month": "2026-03",
+   "partner": "Hunghua",
+   "status": "Closed",
+   "rates": {
+    "HKD": 4.1
+   },
+   "summary": {
+    "sales": 16350,
+    "shipFee": 0,
+    "cost": 11562,
+    "items": [
+     {
+      "n": "豪雨鯊魚夾",
+      "q": 1,
+      "buy": 240,
+      "cur": "HKD",
+      "twd": 1000,
+      "rev": 1000,
+      "cost": 984
+     },
+     {
+      "n": "CxM貼紙組",
+      "q": 15,
+      "buy": 100,
+      "cur": "HKD",
+      "twd": 590,
+      "rev": 8850,
+      "cost": 6150
+     },
+     {
+      "n": "CxM外套",
+      "q": 1,
+      "buy": 1080,
+      "cur": "HKD",
+      "twd": 6500,
+      "rev": 6500,
+      "cost": 4428
+     }
+    ]
+   },
+   "expenses": [
+    {
+     "type": "其他",
+     "twd": 257,
+     "note": "包裝材料＋運費"
+    }
+   ],
+   "selfUse": null
+  },
+  {
+   "id": "n202606icecream",
+   "title": "202606 Ice Cream with Miniteen 香港快閃",
+   "month": "2026-06",
+   "partner": "Hunghua",
+   "status": "Selling",
+   "rates": {
+    "HKD": 4
+   },
+   "summary": {
+    "sales": 98960,
+    "shipFee": 0,
+    "cost": 68560,
+    "items": [
+     {
+      "n": "限定吊飾",
+      "q": 52,
+      "buy": 65,
+      "cur": "HKD",
+      "twd": 380,
+      "rev": 19760,
+      "cost": 13520
+     },
+     {
+      "n": "迷你燈箱",
+      "q": 84,
+      "buy": 85,
+      "cur": "HKD",
+      "twd": 520,
+      "rev": 43680,
+      "cost": 28560
+     },
+     {
+      "n": "透明小包",
+      "q": 2,
+      "buy": 80,
+      "cur": "HKD",
+      "twd": 420,
+      "rev": 840,
+      "cost": 640
+     },
+     {
+      "n": "大頭吊飾（舊）",
+      "q": 29,
+      "buy": 170,
+      "cur": "HKD",
+      "twd": 900,
+      "rev": 26100,
+      "cost": 19720
+     },
+     {
+      "n": "坐娃（舊）",
+      "q": 1,
+      "buy": 205,
+      "cur": "HKD",
+      "twd": 1350,
+      "rev": 1350,
+      "cost": 820
+     },
+     {
+      "n": "站娃（舊）",
+      "q": 3,
+      "buy": 265,
+      "cur": "HKD",
+      "twd": 1450,
+      "rev": 4350,
+      "cost": 3180
+     },
+     {
+      "n": "零錢包（舊）",
+      "q": 2,
+      "buy": 175,
+      "cur": "HKD",
+      "twd": 950,
+      "rev": 1900,
+      "cost": 1400
+     },
+     {
+      "n": "大頭筆（舊）",
+      "q": 2,
+      "buy": 90,
+      "cur": "HKD",
+      "twd": 490,
+      "rev": 980,
+      "cost": 720
+     }
+    ]
+   },
+   "expenses": [
+    {
+     "type": "運費（當地端）",
+     "twd": 1496,
+     "note": "順豐 HKD 374"
+    },
+    {
+     "type": "機票／船票",
+     "twd": 6000,
+     "note": "機票 HKD 1500"
+    },
+    {
+     "type": "包材",
+     "twd": 400,
+     "note": ""
+    }
+   ],
+   "selfUse": {
+    "twd": 2540,
+    "note": "冰淇淋娃-勳、冰淇淋頭套娃-勳、迷你燈箱-勳、透明小包"
+   }
+  }
+ ]
+}

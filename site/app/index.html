@@ -190,7 +190,11 @@ let setDirty=false,reqs=[],reqArm='',oShown=[],got={p:false,o:false},view='',fst
 const pend={},timers={},chains={};
 
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)};
-const fail=e=>{console.error(e);if(e&&e.code==='resource-exhausted'){$('#stat').textContent='⚠️ 今天的免費額度用完了，改動暫時存不進去（台灣時間下午 4 點後恢復）';return}toast(e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'這個帳號沒有權限，請用指定的 Google 帳號登入':'儲存失敗，再試一次')};
+// 凍結：已結束的檔期只能看，不能改，也不做任何背景寫入
+const FZ=()=>!!(CAMP&&CAMP.frozen);let ALLOWW=false;
+// 凍結時還能按的（只看、複製、切換篩選），其他按鈕一律停用
+const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.f||ds.fb!=null||ds.trk||ds.msg||ds.mk||['tripcopy','campnew','dimport','namecopy','mcopy','stockcopy','mclose','exportall','fcancel'].includes(b.id))};
+const fail=e=>{if(e&&e.code==='frozen'){toast('這一檔已凍結，要修改請先到「設定」解除凍結');return}console.error(e);if(e&&e.code==='resource-exhausted'){$('#stat').textContent='⚠️ 今天的免費額度用完了，改動暫時存不進去（台灣時間下午 4 點後恢復）';return}toast(e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'這個帳號沒有權限，請用指定的 Google 帳號登入':'儲存失敗，再試一次')};
 const prod=id=>products.find(p=>p.id===id);
 const norm=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
 const money=n=>'NT$'+Math.round(n).toLocaleString();
@@ -495,7 +499,7 @@ function vSetup(){
   <label for="tk2">買到一部分</label><textarea id="tk2" rows="3">${esc((cfg.trk||{}).part??TRK_DEF.part)}</textarea>
   <label for="tk3">還沒買到（新訂單也用這段）</label><textarea id="tk3" rows="3">${esc((cfg.trk||{}).none??TRK_DEF.none)}</textarea>
   <div class="row" style="margin-bottom:0"><button class="pri" id="csave">儲存設定</button></div></div>
-  <h2>商品</h2><p class="muted">用 ↑ ↓ 調整順序，採購頁和新增訂單頁都會照這個順序排。</p>${sortedP().map(p=>pForm(p)).join('')}<div class="row"><button id="padd">＋ 新增商品</button></div><h2>搬家</h2><div class="set"><p class="muted">把全部商品、訂單和設定匯出成一段文字，貼到新網站的「匯入資料」就能搬過去。</p><div class="row" style="margin-top:0"><button id="exportall">匯出全部資料</button></div><label for="impt" style="display:block;font-size:14px;color:var(--mute);margin:12px 0 4px">匯入資料（把舊網站匯出的文字貼在這裡）</label><textarea id="impt" rows="3" placeholder="貼上匯出的文字"></textarea><div class="row" style="margin-bottom:0"><button class="pri" id="importall">匯入</button></div></div><div style="height:30px"></div>`;
+  <h2>商品</h2><p class="muted">用 ↑ ↓ 調整順序，採購頁和新增訂單頁都會照這個順序排。</p>${sortedP().map(p=>pForm(p)).join('')}<div class="row"><button id="padd">＋ 新增商品</button></div><h2>結束這一檔</h2><div class="set">${FZ()?`<p class="muted">這一檔在 ${new Date(CAMP.frozenAt||Date.now()).toLocaleDateString('zh-TW')} 凍結了。解除凍結後才能再修改訂單、商品和設定。</p><div class="row" style="margin-bottom:0"><button id="unfreeze">解除凍結</button></div>`:`<p class="muted">全部出貨、結算完之後按這個：會關閉網站下單、把狀態設成 Closed，之後這一檔只能看、不能改，也不會再自動寫入資料庫。客人的追蹤連結照樣能看。隨時可以解除凍結。</p><div class="row" style="margin-bottom:0"><button class="pri" id="freeze">結束並凍結這一檔</button></div>`}</div><h2>搬家</h2><div class="set"><p class="muted">把全部商品、訂單和設定匯出成一段文字，貼到新網站的「匯入資料」就能搬過去。</p><div class="row" style="margin-top:0"><button id="exportall">匯出全部資料</button></div><label for="impt" style="display:block;font-size:14px;color:var(--mute);margin:12px 0 4px">匯入資料（把舊網站匯出的文字貼在這裡）</label><textarea id="impt" rows="3" placeholder="貼上匯出的文字"></textarea><div class="row" style="margin-bottom:0"><button class="pri" id="importall">匯入</button></div></div><div style="height:30px"></div>`;
 }
 const pForm=p=>`<div class="set form" data-pf="${esc(p.id)}"><div class="three"><div><label>商品名稱</label><input name="name" value="${esc(p.name)}"></div><div><label>進價</label><div style="display:flex;gap:6px"><select name="pcur" style="width:auto;min-width:84px;flex:none;padding-right:24px">${CURS.map(c=>`<option value="${c}"${PC(p)===c?' selected':''}>${CS(c).trim()}</option>`).join('')}</select><input name="hkd" inputmode="decimal" style="flex:1;min-width:0" value="${esc(p.hkd??'')}"></div></div><div><label>台幣售價</label><input name="twd" inputmode="decimal" value="${esc(p.twd??'')}"></div></div><label>款式／成員（用空白分開，不分款就留空）</label><input name="variants" value="${esc((p.variants||[]).join(' '))}"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="maybe" style="width:22px;min-height:22px"${p.maybe?' checked':''}> 還在報價：這個商品的訂單全部算「可能」，先不分配</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="off" style="width:22px;min-height:22px"${p.off?' checked':''}> 拿掉這個商品：採購頁、新增訂單、金額和客人頁都不顯示（之後可以再打勾取消）</label><div class="webbox"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="web" style="width:22px;min-height:22px"${p.web?' checked':''}> 🛒 開放客人在網站下單這個商品</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="stk" style="width:22px;min-height:22px"${p.stock?' checked':''}> 只賣現貨：已買到的被訂完，網站上就顯示「已售完」</label><label>網站上只開放這些成員（空白＝全部成員都開放）</label><input name="webv" placeholder="例如：喆 漢 秀" value="${esc((p.webVariants||[]).join(' '))}"></div><div class="row" style="margin-bottom:0"><button class="pri" data-psave="${esc(p.id)}">儲存</button><button data-pmove="${esc(p.id)}" data-dir="-1" aria-label="往上移">↑ 上移</button><button data-pmove="${esc(p.id)}" data-dir="1" aria-label="往下移">↓ 下移</button><button class="danger" data-pdel="${esc(p.id)}">刪除商品</button></div></div>`;
 async function saveP(id){
@@ -513,7 +517,10 @@ function render(){
   $('#ttl').textContent=cfg.title||'代購訂單';
   const pq=reqs.filter(r=>r.status==='pending').length;$('#nav a[data-v=req]').innerHTML='申請'+(pq?`<span class="n">${pq}</span>`:'');
   if(view==='camp'||!CAMP)return showCamps();
+  if(FZ()&&view==='new'){view='orders';history.replaceState(null,'','#orders')}
+  $('#nav a[data-v=new]').hidden=FZ();
   ({buy:vBuy,orders:vOrders,req:vReq,new:vNew,pack:vPack,setup:vSetup})[view]();
+  if(FZ()){V.insertAdjacentHTML('afterbegin',`<div class="nbox" style="margin-top:14px"><span>🔒 這一檔已結束並凍結：資料只能看，不能修改，也不會在背景寫入資料庫。</span>${view==='setup'?'':'<a href="#setup" style="white-space:nowrap">解除凍結</a>'}</div>`);for(const el of V.querySelectorAll('input:not(#q),select,textarea'))el.disabled=true;for(const el of V.querySelectorAll('button'))if(!roOK(el))el.disabled=true}
 }
 function go(){const h=location.hash.slice(1);if(!CAMP)return;view=['buy','orders','req','new','pack','setup'].includes(h)?h:'orders';if(view!=='new')draft=null;if(db&&got.c)render()}
 const APP_VER='__VER__';
@@ -543,8 +550,8 @@ function migrateZhe(){if(tripped||zBusy||!db||!CAMP||!CAMP.legacy)return;fixArs(
      for(const t of trips)if(has(Object.keys(t.items||{}))){const{id,...d}=t;ops.push(['set','trips/'+id,{...d,items:RK(d.items)}])}
      if(ops.length){zBusy=true;db.ops(ops).then(()=>toast('已把「哲」全部改成「喆」')).catch(fail).finally(()=>setTimeout(()=>zBusy=false,1500))}}
 function onData(){
-  if(!got.p||!got.o||!got.c)return;syncPub();migrateZhe();syncCamp();
-  if(CAMP&&CAMP.legacy&&!renamed&&db){renamed=true;for(const p of products)if(/坐娃|零錢包/.test(p.name||'')&&p.off===undefined)db.doc('products/'+p.id).update({off:true}).catch(fail);for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}if(!/⚠️/.test($('#stat').textContent))$('#stat').textContent='';
+  if(!got.p||!got.o||!got.c)return;if(!FZ()){syncPub();migrateZhe();syncCamp()}
+  if(CAMP&&CAMP.legacy&&!renamed&&db&&!FZ()){renamed=true;for(const p of products)if(/坐娃|零錢包/.test(p.name||'')&&p.off===undefined)db.doc('products/'+p.id).update({off:true}).catch(fail);for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}if(!/⚠️/.test($('#stat').textContent))$('#stat').textContent='';
   if(first){first=false;return render()}
   $('#ttl').textContent=cfg.title||'代購訂單';
   if(view==='new'){dupCheck();return}if(view==='setup'){const ae=document.activeElement;if(!setDirty&&!(ae&&V.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))render();return}
@@ -552,6 +559,8 @@ function onData(){
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button,a');if(!b)return;const ds=b.dataset;
+  if(b.id==='freeze')return freezeCamp(b);if(b.id==='unfreeze')return unfreezeCamp(b);
+  if(FZ()&&V.contains(b)&&!roOK(b)){toast('這一檔已凍結，要修改請先到「設定」解除凍結');return}
   if(b.matches('nav a')&&ds.v==='new'){draft=null;if(view==='new'&&db){e.preventDefault();vNew()}return}
   if(ds.bf){bf=ds.bf;return vBuy()}
   if(ds.b)return tbump(ds.p,ds.v,+ds.b);
@@ -562,6 +571,7 @@ document.addEventListener('click',async e=>{
   if(ds.done){const p=prod(ds.done);try{await db.doc('products/'+p.id).update({done:!p.done})}catch(er){fail(er)}return}
   if(ds.camp)return enter(ds.camp);
   if(b.id==='campnew')return newCamp(b);
+  if(b.id==='dimport')return legacyImport(b);
   if(ds.f){fst=ds.f;return oList()}
   if(ds.rok)return reqAct('o',ds.rok,b);if(ds.rmerge)return reqAct('m',ds.rmerge,b);if(ds.rno)return reqAct('n',ds.rno,b);
   if(ds.fb!=null){fbuy=fbuy===ds.fb?'':ds.fb;return oList()}
@@ -603,6 +613,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{
   const t=e.target,ds=t.dataset;
+  if(FZ()&&(ds.bset||ds.tset||ds.st||ds.pk)){toast('這一檔已凍結，要修改請先到「設定」解除凍結');render();return}
   try{
     if(ds.bset){const n=parseInt(t.value,10);if(Number.isFinite(n)&&n>=0)bump(ds.bset,ds.v,0,n);else vBuy();return}
     if(ds.tset){const n=parseInt(t.value,10);if(Number.isFinite(n)&&n>=0)tbump(ds.tset,ds.v,0,n);else vBuy();return}
@@ -624,14 +635,16 @@ let pendN=0,wlog=[],tripped=false;
 const countW=n=>{const t=Date.now();for(let i=0;i<n;i++)wlog.push(t);wlog=wlog.filter(x=>t-x<300000);if(wlog.length>1000&&!tripped){tripped=true;$('#stat').textContent='⚠️ 偵測到異常大量寫入，已自動暫停背景同步。請截圖給 Ruby，重新整理頁面即可恢復。';console.error('write breaker tripped')}};
 const watch=pr=>{countW(1);pendN++;const t=setTimeout(()=>{$('#stat').textContent='⚠️ 改動還沒存到雲端，先不要關掉或重新整理頁面'},8000);
   return pr.then(r=>{clearTimeout(t);if(--pendN===0&&/還沒存到雲端/.test($('#stat').textContent))$('#stat').textContent='';return r},e=>{clearTimeout(t);pendN--;throw e})};
+const blocked=p=>FZ()&&!ALLOWW&&(SCOPED.has(p.split('/')[0])||p.startsWith('public/')||p.startsWith('requests/')||p==='campaigns/'+CID);
+const FZE=()=>Promise.reject({code:'frozen'});
 const fdb={
   where:(p,f,op,v)=>({onSnapshot:(n,e)=>onSnapshot(query(collection(fs,sp(p)),where(f,op,v)),{includeMetadataChanges:false},s=>n(wrapQ(s)),e)}),
   collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fs,sp(p)),{includeMetadataChanges:false},s=>n(wrapQ(s)),e),doc:()=>({id:doc(collection(fs,sp(p))).id})}),
-  doc:p=>{const r=doc(fs,...sp(p).split('/'));return{set:(d,m)=>watch(m?setDoc(r,d,{merge:true}):setDoc(r,d)),update:d=>{const a=flat(d);return watch(updateDoc(r,a[0],a[1],...a.slice(2)))},delete:()=>watch(deleteDoc(r)),
+  doc:p=>{const r=doc(fs,...sp(p).split('/'));return{set:(d,m)=>blocked(p)?FZE():watch(m?setDoc(r,d,{merge:true}):setDoc(r,d)),update:d=>{if(blocked(p))return FZE();const a=flat(d);return watch(updateDoc(r,a[0],a[1],...a.slice(2)))},delete:()=>blocked(p)?FZE():watch(deleteDoc(r)),
     onSnapshot:(n,e)=>onSnapshot(r,s=>n({exists:s.exists(),data:()=>s.data()}),e)}},
   inc:n=>increment(n),
-  ops:async list=>{countW(list.length);const b=writeBatch(fs);for(const[op,p,d]of list){const r=doc(fs,...sp(p).split('/'));if(op==='set')b.set(r,d);else if(op==='delete')b.delete(r);else{const a=flat(d);b.update(r,a[0],a[1],...a.slice(2))}}await watch(b.commit())},
-  batch:async items=>{const b=writeBatch(fs);for(const[p,d]of items)b.set(doc(fs,...sp(p).split('/')),d);await b.commit()}
+  ops:async list=>{if(list.some(o=>blocked(o[1])))throw{code:'frozen'};countW(list.length);const b=writeBatch(fs);for(const[op,p,d]of list){const r=doc(fs,...sp(p).split('/'));if(op==='set')b.set(r,d);else if(op==='delete')b.delete(r);else{const a=flat(d);b.update(r,a[0],a[1],...a.slice(2))}}await watch(b.commit())},
+  batch:async items=>{if(items.some(o=>blocked(o[0])))throw{code:'frozen'};const b=writeBatch(fs);for(const[p,d]of items)b.set(doc(fs,...sp(p).split('/')),d);await b.commit()}
 };
 let unsubs=[],legacyDone=false,pubs={},pubGot=false,pubTimer=null;
 // 版本號＝部署時間（每次部署自動變大）；舊分頁看到比自己新的版本寫過的資料，就停下不寫
@@ -652,6 +665,7 @@ function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(doSync,2500)}
 function flushPub(){if(pubTimer){clearTimeout(pubTimer);pubTimer=null;doSync()}}
 function pendQ(pid,v){let n=0;for(const r of reqs)if(r.status==='pending')for(const it of r.items||[])if(it.p===pid&&(it.v||'_')===v)n+=it.q||0;return n}
 async function doSync(){pubTimer=null;{
+  if(FZ())return;
   if(!(await verFresh()))return;
   if(tripped||!db||!CAMP||!pubGot||!got.p||!got.o||!got.c)return;const A=alloc(),ops=[],live=new Set();
   const byOid={};for(const t in pubs)if(pubs[t]&&pubs[t].oid)byOid[pubs[t].oid]=t;const oids=new Set(orders.map(o=>o.id));
@@ -685,17 +699,39 @@ document.addEventListener('click',async e=>{
 let gUnsubs=[],authUser=null,GEN=0;
 const errF=(timer)=>er=>{clearTimeout(timer);if(er&&er.code==='permission-denied'){signOut(auth);loginView((authUser&&authUser.email||'')+' 這個帳號沒有權限，請換 Ruby 或 Hunghua 的 Google 帳號登入。')}else if(er&&er.code==='resource-exhausted')$('#stat').textContent='⚠️ 今天的免費額度用完了，暫時讀不到最新資料（台灣時間下午 4 點後恢復）';else $('#stat').textContent='資料讀取中斷，請重新整理頁面。（'+(er&&er.code||'')+'）'};
 function syncCamp(){if(!CAMP||tripped||!db)return;const t=cfg.title||CAMP.title||'',o=!!cfg.orderOpen;if(CAMP.title!==t||!!CAMP.open!==o){CAMP.title=t;CAMP.open=o;db.doc('campaigns/'+CID).set({title:t,open:o},true).catch(fail)}}
+let impArm=false,fzArm=false;
+async function freezeCamp(b){
+  if(FZ())return;if(!fzArm){fzArm=true;b.textContent='確定凍結？';return}fzArm=false;b.disabled=true;b.textContent='凍結中…';
+  try{if(cfg.orderOpen){await db.doc('config/main').update({orderOpen:false});cfg.orderOpen=false}
+    clearTimeout(pubTimer);await doSync();
+    const body={frozen:true,frozenAt:Date.now(),open:false,status:'Closed'};
+    await db.doc('campaigns/'+CID).set(body,true);Object.assign(CAMP,body);toast('已凍結這一檔');render()}catch(e){fail(e);b.disabled=false;b.textContent='結束並凍結這一檔'}
+}
+async function unfreezeCamp(b){
+  if(!FZ())return;if(!fzArm){fzArm=true;b.textContent='確定解除凍結？';return}fzArm=false;b.disabled=true;
+  ALLOWW=true;try{await db.doc('campaigns/'+CID).set({frozen:false},true);CAMP.frozen=false;toast('已解除凍結');render();onData()}catch(e){fail(e);b.disabled=false}finally{ALLOWW=false}
+}
+// 匯入 Notion 舊團：只寫 campaigns/{id}，用固定 id，重按會覆蓋同一份資料
+async function legacyImport(b){
+  if(!impArm){impArm=true;b.textContent='確定匯入？';return}
+  impArm=false;b.disabled=true;b.textContent='匯入中…';
+  try{const d=await (await fetch('/app/legacy-import.json',{cache:'no-store'})).json();
+    const ops=d.campaigns.map(c=>['set','campaigns/'+c.id,{title:c.title,open:false,imported:true,createdAt:Date.parse(c.month+'-01T00:00:00+08:00'),month:c.month,partner:c.partner,status:c.status,rates:c.rates,summary:c.summary,expenses:c.expenses,selfUse:c.selfUse||null}]);
+    await db.ops(ops);toast(`已匯入 ${ops.length} 團`)}catch(e){fail(e);b.disabled=false;b.textContent='匯入舊團'}
+}
 function showCamps(){
   view='camp';$('#nav').hidden=true;$('#ttl').textContent='選擇檔期';$('#stat').textContent='';
-  const L=[...camps].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const L=[...camps].filter(c=>!c.imported).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));const nImp=camps.filter(c=>c.imported).length;
   V.innerHTML=`<h2>檔期</h2><p class="lede">每一檔的商品、訂單、採購紀錄和設定都分開存。客人的追蹤連結不受影響。</p>
-    ${L.map(c=>`<article class="slip"><div class="top"><div><b class="cust">${esc(c.title||'（沒有名稱）')}</b><div class="muted">${c.open?'🛒 開放網站下單中':'沒有開放網站下單'}${c.id===CID?' ・ 目前這一檔':''}</div></div><button class="pri" data-camp="${esc(c.id)}" style="white-space:nowrap">進入</button></div></article>`).join('')||'<p class="empty">還沒有檔期</p>'}
-    <h2>開新檔期</h2><div class="set form"><label for="cnew">檔期名稱</label><input id="cnew" placeholder="例如 202703 ○○○ 香港快閃"><p class="muted" style="margin:6px 0">新檔期從空白開始，商品要到「設定」自己新增。匯率、私訊帳號、匯款資訊、追蹤訊息範本會沿用目前這一檔的設定。</p><div class="row" style="margin-bottom:0"><button class="pri" id="campnew">建立並進入</button></div></div><div style="height:30px"></div>`;
+    ${L.map(c=>`<article class="slip"><div class="top"><div><b class="cust">${esc(c.title||'（沒有名稱）')}</b><div class="muted">${c.frozen?'🔒 已結束凍結':c.open?'🛒 開放網站下單中':'沒有開放網站下單'}${c.id===CID?' ・ 目前這一檔':''}</div></div><button class="pri" data-camp="${esc(c.id)}" style="white-space:nowrap">進入</button></div></article>`).join('')||'<p class="empty">還沒有檔期</p>'}
+    <h2>開新檔期</h2><div class="set form"><label for="cnew">檔期名稱</label><input id="cnew" placeholder="例如 202703 ○○○ 香港快閃"><p class="muted" style="margin:6px 0">新檔期從空白開始，商品要到「設定」自己新增。匯率、私訊帳號、匯款資訊、追蹤訊息範本會沿用目前這一檔的設定。</p><div class="row" style="margin-bottom:0"><button class="pri" id="campnew">建立並進入</button></div></div>
+    <h2>匯入 Notion 舊團</h2><div class="set"><p class="muted">把 Notion「代購生意」裡 14 個已核對過的舊團（202508～202606）存進資料庫，之後給儀表板用。舊團不會出現在上面的檔期列表，也不影響現在的訂單。${nImp?`目前已匯入 ${nImp} 團；再按一次會用同一份資料覆蓋。`:''}</p><div class="row" style="margin-bottom:0"><button class="pri" id="dimport">${nImp?'重新匯入舊團':'匯入舊團'}</button></div></div><div style="height:30px"></div>`;
 }
 function pickCamp(){
   let want=new URLSearchParams(location.search).get('c');if(!want){try{want=localStorage.getItem('cid')}catch(e){}}
-  if(want&&camps.some(c=>c.id===want))return enter(want);
-  if(camps.length===1)return enter(camps[0].id);
+  const live=camps.filter(c=>!c.imported);
+  if(want&&live.some(c=>c.id===want))return enter(want);
+  if(live.length===1)return enter(live[0].id);
   showCamps();
 }
 function enter(id){
@@ -713,7 +749,7 @@ function enter(id){
     db.collection('orders').onSnapshot(s=>{if(!ok())return;orders=s.docs.map(d=>({id:d.id,...d.data()}));got.o=true;clearTimeout(timer);onData()},err),
     db.doc('config/main').onSnapshot(d=>{if(!ok())return;cfg={...CFG_DEF,...(d.exists?d.data():{})};got.c=true;onData()},err),
     db.doc('config/trip').onSnapshot(d=>{if(!ok())return;trip={items:{},...(d.exists?d.data():{})};
-      if(!trip.staged&&Object.values(trip.items).some(n=>n>0)&&!legacyDone){legacyDone=true;const items=Object.fromEntries(Object.entries(trip.items).filter(([,n])=>n>0));
+      if(!trip.staged&&Object.values(trip.items).some(n=>n>0)&&!legacyDone&&!FZ()){legacyDone=true;const items=Object.fromEntries(Object.entries(trip.items).filter(([,n])=>n>0));
         db.ops([['set','trips/'+db.collection('trips').doc().id,{at:Date.now(),by:authUser.email,items,note:'舊版已入帳'}],['set','config/trip',{items:{},staged:true,startedAt:Date.now()}]]).catch(fail);trip={items:{},staged:true}}
       onData()},err),
     db.collection('trips').onSnapshot(s=>{if(!ok())return;trips=s.docs.map(d=>({id:d.id,...d.data()}));onData()},err),
