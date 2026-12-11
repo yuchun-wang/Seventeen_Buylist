@@ -162,7 +162,7 @@ nav[hidden]{display:none!important}
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const INAPP=/FBAN|FBAV|FB_IAB|Instagram|Barcelona|Threads|Line\/|MicroMessenger|KAKAOTALK|; wv\)/i.test(navigator.userAgent);
-import {initializeFirestore,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,FieldPath,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,FieldPath,increment,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const FIREBASE_CONFIG=window.FIREBASE_CONFIG;
 if(!FIREBASE_CONFIG){document.getElementById("stat").textContent="還沒設定 Firebase。";throw new Error("no config")}
 {
@@ -196,12 +196,14 @@ let STAGE=false;
 const bought=(p,v)=>((pend[p.id]&&v in pend[p.id])?pend[p.id][v]:((p.bought||{})[v]||0))+(STAGE?(trip.items[p.id+'|'+v]||0):0);
 const stagedAlloc=()=>{STAGE=true;try{return alloc()}finally{STAGE=false}};
 
+// Ruby 和 Hunghua 的單（含自用）永遠最優先分配
+const VIP=o=>(o.personal||/^@?(ruby|hunghua)(\s|$)/i.test(String(o.customer||'').trim()))?0:1;
 function alloc(){
   const res={},need={},left={},later=[];
   for(const p of products)for(const v of new Set([...Object.keys(p.bought||{}),...Object.keys(pend[p.id]||{})]))left[p.id+'|'+v]=bought(p,v);
   const take=(k,n)=>{const have=left[k]||0,g=Math.min(have,n);left[k]=have-g;return g};
   // 加購的品項可帶自己的 seq（排在加購當下的順位），其餘照訂單順位
-  const L=[];for(const o of orders)(o.items||[]).forEach((it,i)=>L.push([o,it,i,it.seq??o.seq??0]));L.sort((x,y)=>x[3]-y[3]);
+  const L=[];for(const o of orders)(o.items||[]).forEach((it,i)=>L.push([o,it,i,it.seq??o.seq??0]));L.sort((x,y)=>(VIP(x[0])-VIP(y[0]))||(x[3]-y[3]));
   for(const [o,it,i] of L)(()=>{
     const v=it.v||'_',k=it.p+'|'+v,n=it.q||1,key=o.id+'|'+i;
     const nd=((need[it.p]??={})[v]??={f:0,m:0});
@@ -617,6 +619,7 @@ const countW=n=>{const t=Date.now();for(let i=0;i<n;i++)wlog.push(t);wlog=wlog.f
 const watch=pr=>{countW(1);pendN++;const t=setTimeout(()=>{$('#stat').textContent='⚠️ 改動還沒存到雲端，先不要關掉或重新整理頁面'},8000);
   return pr.then(r=>{clearTimeout(t);if(--pendN===0&&/還沒存到雲端/.test($('#stat').textContent))$('#stat').textContent='';return r},e=>{clearTimeout(t);pendN--;throw e})};
 const fdb={
+  where:(p,f,op,v)=>({onSnapshot:(n,e)=>onSnapshot(query(collection(fs,sp(p)),where(f,op,v)),{includeMetadataChanges:false},s=>n(wrapQ(s)),e)}),
   collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fs,sp(p)),{includeMetadataChanges:false},s=>n(wrapQ(s)),e),doc:()=>({id:doc(collection(fs,sp(p))).id})}),
   doc:p=>{const r=doc(fs,...sp(p).split('/'));return{set:(d,m)=>watch(m?setDoc(r,d,{merge:true}):setDoc(r,d)),update:d=>{const a=flat(d);return watch(updateDoc(r,a[0],a[1],...a.slice(2)))},delete:()=>watch(deleteDoc(r)),
     onSnapshot:(n,e)=>onSnapshot(r,s=>n({exists:s.exists(),data:()=>s.data()}),e)}},
@@ -625,7 +628,8 @@ const fdb={
   batch:async items=>{const b=writeBatch(fs);for(const[p,d]of items)b.set(doc(fs,...sp(p).split('/')),d);await b.commit()}
 };
 let unsubs=[],legacyDone=false,pubs={},pubGot=false,pubTimer=null;
-const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>k!=='up').map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v??null);
+const BV=3,dlog={};
+const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>k!=='up'&&k!=='bv').map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v??null);
 const rid=()=>{const a=crypto.getRandomValues(new Uint8Array(18));return [...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
 function pubPayload(o,A){const I=info(o,A);
   return{v:2,cid:CID,c:o.customer||'',st:o.status||'',oid:o.id,
@@ -643,10 +647,13 @@ async function doSync(){pubTimer=null;{
     products:sortedP().filter(p=>p.web&&!p.off&&!p.done&&p.twd>0).map(p=>{const all=(p.variants||[]).length?p.variants:['_'],w=(p.webVariants||[]).filter(v=>all.includes(v));const vs=w.length?w:all;return{id:p.id,name:p.name,twd:p.twd,variants:vs,...(p.stock?{left:Object.fromEntries(vs.map(v=>[v,Math.max(0,(A.left[p.id+'|'+v]||0)-pendQ(p.id,v))]))}:{})}})};
   const site={v:2,kind:'site',cid:CID,t:cfg.title||'',nt:cfg.notice||''};
   const put=(name,d)=>{live.add(name);if(!pubs[name]||stab(pubs[name])!==stab(d))ops.push(['set','public/'+name,{...d,up:Date.now()}])};
+  const futureV=Object.values(pubs).some(d=>d&&d.bv>BV);if(futureV){tripped=true;$('#stat').textContent='⚠️ 網站有新版本，請重新整理這一頁。（為了避免兩個版本互相覆蓋，這一頁已暫停背景同步）';return}
   put('site_'+CID,site);put('cat_'+CID,cat);if(CAMP.legacy)put('site',site);
   const idx={v:2,kind:'index',cid:'*',list:camps.filter(c=>c.open).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(c=>({id:c.id,title:c.title||''}))};put('campaigns',idx);
-  const mine=d=>d&&(d.cid===CID||(CAMP.legacy&&!d.cid));
+  const mine=d=>d&&d.cid===CID;
   for(const t in pubs){if(live.has(t)||!mine(pubs[t]))continue;const ow=pubs[t]&&orders.find(o=>o.id===pubs[t].oid);if(ow&&!ow.personal&&!ow.pub)continue;ops.push(['delete','public/'+t])}
+  const t0=Date.now();for(const o of ops){const k=o[1];(dlog[k]=(dlog[k]||[]).filter(x=>t0-x<300000)).push(t0);if(dlog[k].length>8){tripped=true;$('#stat').textContent='⚠️ 同一筆資料一直被重複改寫（可能有另一個舊版分頁開著），已暫停背景同步。請把其他分頁關掉、重新整理這一頁。';console.error('ping-pong',k);return}}
+  for(const o of ops)if(o[0]==='set'&&o[1].startsWith('public/'))o[2].bv=BV;
   try{for(let i=0;i<ops.length;i+=400)await db.ops(ops.slice(i,i+400))}catch(er){console.warn('public sync',er)}
 }}
 function loginView(msg){
@@ -681,7 +688,7 @@ function enter(id){
   flushPub();unsubs.forEach(u=>u());unsubs=[];
   CID=id;CAMP={...c};CP=c.legacy?'':'campaigns/'+id+'/';try{localStorage.setItem('cid',id)}catch(e){}
   const u=new URL(location.href);if(u.searchParams.get('c')!==id){u.searchParams.set('c',id);history.replaceState(null,'',u)}
-  products=[];orders=[];cfg={...CFG_DEF};trip={items:{}};trips=[];got={p:false,o:false,c:false};first=true;draft=null;reqs=allReqs.filter(r=>r.c===CID||(!r.c&&CAMP.legacy));
+  products=[];orders=[];cfg={...CFG_DEF};trip={items:{}};trips=[];got={p:false,o:false,c:false};first=true;draft=null;reqs=[];pubs={};pubGot=false;
   $('#nav').hidden=false;$('#ttl').textContent=c.title||'代購訂單';$('#stat').textContent='載入中…';
   if(view==='camp'||!view){const h=location.hash.slice(1);view=['buy','orders','req','new','pack','setup'].includes(h)?h:'orders'}
   const timer=setTimeout(()=>{if(got.o)return;if(!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}$('#stat').textContent='連線較慢，改用相容模式重新連線…';setTimeout(()=>location.reload(),800)}else $('#stat').textContent='資料庫還連不上，請確認網路，或截圖給 Ruby。'},8000);
@@ -694,7 +701,9 @@ function enter(id){
       if(!trip.staged&&Object.values(trip.items).some(n=>n>0)&&!legacyDone){legacyDone=true;const items=Object.fromEntries(Object.entries(trip.items).filter(([,n])=>n>0));
         db.ops([['set','trips/'+db.collection('trips').doc().id,{at:Date.now(),by:authUser.email,items,note:'舊版已入帳'}],['set','config/trip',{items:{},staged:true,startedAt:Date.now()}]]).catch(fail);trip={items:{},staged:true}}
       onData()},err),
-    db.collection('trips').onSnapshot(s=>{if(!ok())return;trips=s.docs.map(d=>({id:d.id,...d.data()}));onData()},err)];
+    db.collection('trips').onSnapshot(s=>{if(!ok())return;trips=s.docs.map(d=>({id:d.id,...d.data()}));onData()},err),
+    db.where('public','cid','in',[CID,'*']).onSnapshot(s=>{if(!ok())return;pubs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));pubGot=true;syncPub()},e=>console.warn('public',e)),
+    db.where('requests','c','==',CID).onSnapshot(s=>{if(!ok())return;reqs=s.docs.map(d=>({id:d.id,...d.data()}));onData()},e=>console.warn('requests',e))];
 }
 async function newCamp(btn){
   const t=$('#cnew').value.trim();if(!t)return toast('請填檔期名稱');btn.disabled=true;
@@ -710,8 +719,6 @@ onAuthStateChanged(auth,user=>{
   db=fdb;$('#stat').textContent='載入中…';
   const gerr=errF(null);let campGot=false;
   gUnsubs=[
-    db.collection('public').onSnapshot(s=>{pubs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));pubGot=true;syncPub()},e=>console.warn('public',e)),
-    db.collection('requests').onSnapshot(s=>{allReqs=s.docs.map(d=>({id:d.id,...d.data()}));reqs=allReqs.filter(r=>r.c===CID||(!r.c&&CAMP&&CAMP.legacy));if(CID)onData()},e=>console.warn('requests',e)),
     db.collection('campaigns').onSnapshot(s=>{camps=s.docs.map(d=>({id:d.id,...d.data()}));
       if(!camps.length){if(!campGot){campGot=true;db.doc('campaigns/'+LEGACY).set({title:'202612 Snow with Miniteen 香港快閃',legacy:true,open:false,createdAt:1764900000000}).catch(fail)}return}
       if(CAMP){const c=camps.find(x=>x.id===CID);if(c)CAMP={...CAMP,...c}}
