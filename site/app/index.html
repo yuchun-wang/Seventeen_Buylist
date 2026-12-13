@@ -98,6 +98,11 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 .lines .fail,.lines .part{background:var(--rosebg);border-color:transparent}.lines .fail em,.lines .part em{color:var(--rose)}
 .lines .fail span{text-decoration:line-through}
 .note{margin:4px 0;font-size:14px;color:var(--warn)}
+.shipln{margin:4px 0;font-size:14px;color:var(--ink)}
+.bt{font-style:normal;font-size:12px;margin-left:6px;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.bt0{background:#dce9ff;color:#1f4d99}.bt1{background:#ffe9a8;color:#7a5200}.bt2{background:#e6dcff;color:#4b2a99}.bt-1{background:var(--bg);color:var(--mute);border:1px dashed var(--line)}
+.lines .got .bt0{color:#1f4d99}.lines .got .bt1{color:#7a5200}
+select.mini{width:auto;min-height:30px;font-size:12px;padding:0 4px;margin-left:8px}
 .foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}
 .foot .amt{font-weight:700;white-space:nowrap}.foot div{display:flex;flex-wrap:wrap;gap:6px}
 .empty{padding:30px 0;text-align:center;color:var(--mute)}
@@ -227,6 +232,42 @@ function alloc(){
   for(const [k,n,key] of later)res[key]={g:take(k,n),n,s:'tbd'};
   return{res,need,left};
 }
+/* ---------- 到貨批次與出貨方式 ---------- */
+const BATCHES=()=>(cfg.batches&&cfg.batches.length?cfg.batches:['12 月底到','1 月初到']);
+const SHIPS=['賣貨便','面交 1/8','面交 1/10','面交（日期未定）'];
+const bIdx=a=>BATCHES().indexOf(a);
+const arrName=a=>a||'到貨時間未標';
+const shipOf=(o,it)=>it.sh||o.ship||'賣貨便';
+// 每件分到的商品是哪一趟買的：照分配的先後順序，先用早買的那幾趟
+function batchAlloc(A){
+  A=A||alloc();const lots={};
+  const T=[...trips].sort((a,b)=>(a.at||0)-(b.at||0));
+  for(const p of products)for(const v of Object.keys(p.bought||{})){
+    const k=p.id+'|'+v,total=bought(p,v);let inT=0;const q=[];
+    for(const t of T){const n=(t.items||{})[k]||0;if(n>0){q.push({a:t.arr||'',n});inT+=n}}
+    if(total>inT)q.unshift({a:'',n:total-inT});
+    lots[k]=q}
+  const L=[];for(const o of orders)(o.items||[]).forEach((it,i)=>L.push([o,it,i,it.seq??o.seq??0]));
+  L.sort((x,y)=>(VIP(x[0])-VIP(y[0]))||(x[3]-y[3]));
+  const firm=[],later=[];for(const x of L){const r=A.res[x[0].id+'|'+x[2]];if(!r||!r.g||r.s==='x')continue;(r.s==='tbd'?later:firm).push(x)}
+  const out={};
+  for(const [o,it,i] of [...firm,...later]){const r=A.res[o.id+'|'+i];let need=r.g;const seg=[],q=lots[it.p+'|'+(it.v||'_')]||[];
+    while(need>0&&q.length){const l=q[0],t=Math.min(l.n,need),last=seg[seg.length-1];if(last&&last.a===l.a)last.n+=t;else seg.push({a:l.a,n:t});l.n-=t;need-=t;if(!l.n)q.shift()}
+    if(need>0)seg.push({a:'',n:need});
+    out[o.id+'|'+i]=seg}
+  return out}
+// 一張單拆成幾個包裹：賣貨便照到貨批次分，面交照日期分
+function orderPkgs(o,A,BA){
+  const pk={},wait=[];let latest=-2,latestA='';
+  (o.items||[]).forEach((it,i)=>{for(const sg of BA[o.id+'|'+i]||[]){const x=bIdx(sg.a);if(x>latest){latest=x;latestA=sg.a}}});
+  (o.items||[]).forEach((it,i)=>{const r=A.res[o.id+'|'+i];if(!r||r.s==='x')return;
+    if(r.n>r.g)wait.push({it,n:r.n-r.g});
+    for(const sg of BA[o.id+'|'+i]||[]){const m=shipOf(o,it);const key=m==='賣貨便'?'賣貨便｜'+arrName(o.tog?latestA:sg.a):m;(pk[key]??=[]).push({it,n:sg.n,a:sg.a})}});
+  return{pk,wait}}
+const pkSort=(a,b)=>{const r=k=>k.startsWith('賣貨便｜')?[0,bIdx(k.slice(4))]:[1,SHIPS.indexOf(k)];const x=r(a),y=r(b);return x[0]-y[0]||x[1]-y[1]||a.localeCompare(b)};
+const pkName=k=>k.startsWith('賣貨便｜')?'賣貨便・'+k.slice(4)+'後寄':k;
+const pkIcon=k=>k.startsWith('賣貨便')?'📦':'🤝';
+const bTag=a=>`<em class="bt bt${bIdx(a)}">${esc(arrName(a))}</em>`;
 function bstate(o,A){if(o.personal||o.status==='取消'||o.status==='已出貨')return '';let n=0,g=0;(o.items||[]).forEach((it,i)=>{const r=A.res[o.id+'|'+i];if(!r||r.s==='x')return;n+=r.n;g+=Math.min(r.g,r.n)});return !n?'':g>=n?'full':g>0?'part':'none'}
 function info(o,A){
   let est=0,due=0,noPrice=false,open=false;
@@ -319,7 +360,7 @@ function tripHist(){
   if(!trips.length)return '';
   const T=[...trips].sort((a,b)=>(b.at||0)-(a.at||0));
   return `<section class="prod"><div class="ph"><b>採買紀錄</b><span class="muted">${T.length} 趟</span></div>${T.map(t=>{const L=tripLines(t.items),n=L.reduce((a,x)=>a+x[2],0),hm=L.reduce((m,[p,,c])=>cadd(m,p,c),{}),hk=Math.round((hm[MC()]||0)*100)/100;
-    return `<details class="th"><summary><b>${new Date(t.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</b> ・${n} 個・${cfmt(hm)}${t.by?` <span class="muted">${esc(t.by.split('@')[0])}</span>`:''}${t.note?` <span class="muted">${esc(t.note)}</span>`:''}</summary><ul class="lines" style="padding:4px 14px 8px">${L.map(([p,v,c])=>`<li><span>${esc(p.name+(vname(v)?' '+v:''))}</span><em>×${c}</em></li>`).join('')}</ul><div style="padding:0 14px 12px"><button data-tundo="${esc(t.id)}">撤銷這趟（整趟記錯時用）</button></div></details>`}).join('')}</section>`;
+    return `<details class="th"><summary><b>${new Date(t.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</b> ・${n} 個・${cfmt(hm)}${t.by?` <span class="muted">${esc(t.by.split('@')[0])}</span>`:''}${t.note?` <span class="muted">${esc(t.note)}</span>`:''} ${t.arr?bTag(t.arr):'<em class="bt bt-1">到貨時間未標</em>'}</summary><ul class="lines" style="padding:4px 14px 8px">${L.map(([p,v,c])=>`<li><span>${esc(p.name+(vname(v)?' '+v:''))}</span><em>×${c}</em></li>`).join('')}</ul><div style="padding:0 14px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label style="display:flex;gap:6px;align-items:center">這趟幾時到台灣<select data-tarr="${esc(t.id)}" style="width:auto"><option value="">未標</option>${BATCHES().map(a=>`<option${a===t.arr?' selected':''}>${esc(a)}</option>`).join('')}</select></label><button data-tundo="${esc(t.id)}">撤銷這趟（整趟記錯時用）</button></div></details>`}).join('')}</section>`;
 }
 function tripText(items){return tripLines(items).map(([p,v,c])=>`${p.name}${vname(v)?' '+v:''} ×${c}`).join('\n')}
 function bump(pid,v,d,abs){
@@ -369,7 +410,7 @@ function vOrders(){
   $('#q').addEventListener('input',e=>{q=e.target.value;oList()});oList();
 }
 function oList(){
-  if(!$('#olist'))return;const A=alloc(),c={all:0};
+  if(!$('#olist'))return;const A=alloc(),BA=batchAlloc(A),c={all:0};
   for(const o of orders){c[o.status]=(c[o.status]||0)+1;if(o.status!=='取消')c.all++}
   const bc={full:0,part:0,none:0};for(const o of orders){const x=bstate(o,A);if(x)bc[x]++}
   $('#fchips').innerHTML=[['all','全部'],...ST.map(s=>[s,s])].map(([k,t])=>`<button class="chip${fst===k?' on':''}" data-f="${k}">${t} ${c[k]||0}</button>`).join('')
@@ -378,10 +419,14 @@ function oList(){
   const list=orders.filter(o=>(fst==='all'?o.status!=='取消':o.status===fst)&&(!fbuy||bstate(o,A)===fbuy)&&(!nq||norm([o.customer,o.note,(o.items||[]).map(label).join(' ')].join(' ')).includes(nq))).sort((a,b)=>(VIP(b)-VIP(a))||((b.seq||0)-(a.seq||0)));
   $('#olist').innerHTML=list.map(o=>{const I=info(o,A),si=ST.indexOf(o.status);
     const amt=o.personal?'自用・另外結算':I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due);
-    return `<article class="slip s${si}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.channel||'')}${o.packed?' · 已包好':''}</div></div><select data-st="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><ul class="lines">${I.lines.map(l=>`<li class="${l.r.s}"><span>${esc(label(l.it))}</span><em>${badge(l.r)}</em></li>`).join('')||'<li>還沒選商品</li>'}</ul>${o.note?`<p class="note">${esc(o.note)}</p>`:''}<div class="foot"><span class="amt">${amt}</span><div>${o.pub&&!o.personal?`<a class="btn" href="/track/?t=${encodeURIComponent(o.pub)}" target="_blank" rel="noopener">追蹤頁 ↗</a><button data-trk="${esc(o.pub)}">追蹤訊息</button>`:''}<button data-edit="${esc(o.id)}">編輯</button></div></div></article>`}).join('')||`<p class="empty">${orders.length?'沒有符合的訂單':'還沒有訂單'}</p>`;
+    return `<article class="slip s${si}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.channel||'')}${o.packed?' · 已包好':''}</div></div><select data-st="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><ul class="lines">${I.lines.map(l=>`<li class="${l.r.s}"><span>${esc(label(l.it))}</span><em>${badge(l.r)}</em></li>`).join('')||'<li>還沒選商品</li>'}</ul>${shipLine(o,A,BA)}${o.note?`<p class="note">${esc(o.note)}</p>`:''}<div class="foot"><span class="amt">${amt}</span><div>${o.pub&&!o.personal?`<a class="btn" href="/track/?t=${encodeURIComponent(o.pub)}" target="_blank" rel="noopener">追蹤頁 ↗</a><button data-trk="${esc(o.pub)}">追蹤訊息</button>`:''}<button data-edit="${esc(o.id)}">編輯</button></div></div></article>`}).join('')||`<p class="empty">${orders.length?'沒有符合的訂單':'還沒有訂單'}</p>`;
   oShown=list;
 }
 
+function shipLine(o,A,BA){if(o.status==='取消')return '';const X=orderPkgs(o,A,BA),ks=Object.keys(X.pk).sort(pkSort);
+  const t=ks.map(k=>`${pkIcon(k)} ${esc(pkName(k))} ${X.pk[k].reduce((a,l)=>a+l.n,0)}${(o.pdone||{})[k]?'（已出）':''}`);
+  if(!t.length&&o.ship&&o.ship!=='賣貨便')t.push('🤝 '+esc(o.ship));
+  return t.length?`<p class="shipln">${t.join('　')}${o.tog?'　・全部到齊一起出':''}</p>`:''}
 /* ---------- 新增 / 編輯 ---------- */
 const blank=()=>({customer:'',channel:'Threads',status:'已確認',note:'',items:[]});
 function vNew(){
@@ -390,6 +435,8 @@ function vNew(){
   <label for="fc">客人帳號</label><input id="fc" autocomplete="off" placeholder="例如 mandy__0829" value="${esc(d.customer)}"><div id="dup"></div>
   <div class="two"><div><label for="fch">從哪裡來</label><select id="fch">${CH.map(c=>`<option${c===d.channel?' selected':''}>${c}</option>`).join('')}</select></div><div><label for="fst">狀態</label><select id="fst">${ST.map(s=>`<option${s===d.status?' selected':''}>${s}</option>`).join('')}</select></div></div>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="fpers" style="width:22px;min-height:22px"${d.personal?' checked':''}> 自用（不算收益和成本，另外結算）</label>
+  <label for="fsh">出貨方式（整張單）</label><select id="fsh">${SHIPS.map(m=>`<option${m===(d.ship||'賣貨便')?' selected':''}>${m}</option>`).join('')}</select>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="ftog" style="width:22px;min-height:22px"${d.tog?' checked':''}> 全部到齊再一起出（不拆批寄）</label>
   <label>要買什麼</label><div class="sel" id="fsel"></div>
   ${sortedP().filter(p=>!p.off).map(p=>`<div class="pk"><div class="pkn">${esc(p.name)} <span class="muted">${p.twd?'NT$'+p.twd:'未定價'}</span></div><div class="chips">${(p.variants&&p.variants.length?p.variants:['_']).map(v=>`<button class="chip add" data-add="${esc(p.id)}" data-v="${esc(v)}">${esc(vname(v)||'＋ 加入')}</button>`).join('')}</div></div>`).join('')||'<p class="muted">先到「設定」新增商品</p>'}
   <label for="fn">備註</label><textarea id="fn" rows="2" placeholder="例如：想看實體照、要寄 7-11">${esc(d.note)}</textarea>
@@ -400,11 +447,13 @@ function vNew(){
   $('#fst').addEventListener('change',e=>d.status=e.target.value);
   $('#fn').addEventListener('input',e=>d.note=e.target.value);
   $('#fpers').addEventListener('change',e=>d.personal=e.target.checked);
+  $('#fsh').addEventListener('change',e=>d.ship=e.target.value);
+  $('#ftog').addEventListener('change',e=>d.tog=e.target.checked);
   delArm=false;selList();dupCheck();
 }
 function selList(){
   const el=$('#fsel');if(!el)return;
-  el.innerHTML=draft.items.map((it,i)=>`<div class="sl"><span>${esc(label({...it,q:1}))}</span><div class="ctr"><button data-iq="${i}" data-d="-1" aria-label="減一">−</button><span class="cnt">${it.q||1}</span><button data-iq="${i}" data-d="1" aria-label="加一">＋</button></div></div>`).join('')||'<p class="muted" style="margin:0">點下面的成員把商品加進來</p>';
+  el.innerHTML=draft.items.map((it,i)=>`<div class="sl"><span>${esc(label({...it,q:1}))}<select class="mini" data-ish="${i}" aria-label="這件的出貨方式"><option value="">跟整張單</option>${SHIPS.map(m=>`<option${m===it.sh?' selected':''}>${m}</option>`).join('')}</select></span><div class="ctr"><button data-iq="${i}" data-d="-1" aria-label="減一">−</button><span class="cnt">${it.q||1}</span><button data-iq="${i}" data-d="1" aria-label="加一">＋</button></div></div>`).join('')||'<p class="muted" style="margin:0">點下面的成員把商品加進來</p>';
 }
 function dupCheck(){
   const el=$('#dup');if(!el)return;const n=norm(draft.customer);
@@ -419,14 +468,14 @@ function queueAddons(orig,items){
   for(const it of items){const k=it.p+'|'+(it.v||'_')+'|'+(it.seq??'');const have=pool[k]||0,q=it.q||1;
     if(it.seq!=null||have>=q){pool[k]=Math.max(0,have-q);out.push(it);continue}
     if(have>0){out.push({...it,q:have});pool[k]=0}
-    out.push({p:it.p,v:it.v||'_',q:q-have,seq:ns})}
+    out.push({p:it.p,v:it.v||'_',q:q-have,seq:ns,...(it.sh?{sh:it.sh}:{})})}
   return out}
 async function save(){
   const d=draft;d.customer=d.customer.trim().replace(/^@/,'');
   if(!d.customer)return toast('請填客人帳號');
   if(saving)return;const isNew=!d.id;if(!d.newId)d.newId=db.collection('orders').doc().id;const id=d.id||d.newId;
-  if(d.id){const o0=orders.find(o=>o.id===d.id);if(o0)d.items=queueAddons(o0.items,d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})))}
-  const body={...(isNew&&!d.personal?{pub:rid()}:{}),customer:d.customer,channel:d.channel,status:d.status,note:(d.note||'').trim(),items:d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{})})),seq:d.seq??Math.max(0,...orders.map(o=>o.seq||0))+1,createdAt:d.createdAt||Date.now(),packed:!!d.packed,personal:!!d.personal};
+  if(d.id){const o0=orders.find(o=>o.id===d.id);if(o0)d.items=queueAddons(o0.items,d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{}),...(it.sh?{sh:it.sh}:{}),...(it.price!=null?{price:it.price}:{})})))}
+  const body={...(isNew&&!d.personal?{pub:rid()}:{}),customer:d.customer,channel:d.channel,status:d.status,note:(d.note||'').trim(),items:d.items.map(it=>({p:it.p,v:it.v||'_',q:it.q||1,...(it.seq!=null?{seq:it.seq}:{}),...(it.sh?{sh:it.sh}:{}),...(it.price!=null?{price:it.price}:{})})),ship:d.ship||'賣貨便',tog:!!d.tog,seq:d.seq??Math.max(0,...orders.map(o=>o.seq||0))+1,createdAt:d.createdAt||Date.now(),packed:!!d.packed,personal:!!d.personal};
   if(!isNew){const o0=orders.find(o=>o.id===id);if(o0){const{id:_i,...keep}=o0;Object.assign(body,{...keep,...body})}}
   saving=true;setTimeout(()=>saving=false,1500);
   db.doc('orders/'+id).set(body).catch(fail);
@@ -471,12 +520,34 @@ async function reqAct(kind,id,btn){
 }
 
 /* ---------- 包貨 ---------- */
+let pkSel='';
 function vPack(){
-  const A=alloc();const ready=[],waiting=[];
-  for(const o of orders){if(!FIRM.has(o.status)||o.status==='已出貨')continue;const I=info(o,A);if(!I.lines.some(l=>l.r.g>0))continue;(I.open?waiting:ready).push([o,I])}
-  const card=([o,I])=>`<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq} · ${esc(o.status)}${o.status==='已確認'?' · 還沒收款':''}</div></div></div><ul class="lines">${I.lines.filter(l=>l.r.g>0).map(l=>`<li class="got"><span>${esc(label({...l.it,q:l.r.g}))}</span></li>`).join('')}${I.lines.filter(l=>l.r.g<l.r.n&&l.r.s!=='x').map(l=>`<li class="fail"><span>${esc(label({...l.it,q:l.r.n-l.r.g}))}</span><em>沒買到</em></li>`).join('')}</ul><div class="foot"><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" style="width:22px;min-height:22px" data-pk="${esc(o.id)}"${o.packed?' checked':''}> 已包好</label><button data-ship="${esc(o.id)}">標記已出貨</button></div></article>`;
-  V.innerHTML=`<h2>可以包了 <span class="muted">${ready.length} 筆</span></h2>${ready.map(card).join('')||'<p class="empty">還沒有全部買齊的訂單</p>'}${waiting.length?`<p class="muted">另有 ${waiting.length} 筆只買到一部分，等全部買齊才會出現在這裡。</p>`:''}<div style="height:30px"></div>`;
+  const A=alloc(),BA=batchAlloc(A),P={},per={};
+  for(const o of orders){if(!FIRM.has(o.status)||o.status==='已出貨')continue;const X=orderPkgs(o,A,BA);per[o.id]=X;
+    for(const k in X.pk){if((o.pdone||{})[k])continue;(P[k]??=[]).push(o)}}
+  const keys=Object.keys(P).sort(pkSort);
+  if(!keys.length){V.innerHTML='<p class="empty">目前沒有要包的東西</p>';return}
+  if(!keys.includes(pkSel))pkSel=keys[0];
+  const list=P[pkSel].sort((a,b)=>(VIP(a)-VIP(b))||((a.seq||0)-(b.seq||0)));
+  const tot={};for(const o of list)for(const l of per[o.id].pk[pkSel]){const k=label({...l.it,q:1})+'\u0000'+l.a;tot[k]=(tot[k]||0)+l.n}
+  const pick=Object.entries(tot).sort((x,y)=>x[0].localeCompare(y[0])).map(([k,n])=>{const[lb,a]=k.split('\u0000');return `<li><span>${esc(lb)} ×${n}</span>${bTag(a)}</li>`}).join('');
+  const nItems=Object.values(tot).reduce((a,b)=>a+b,0);
+  const card=o=>{const X=per[o.id],L=X.pk[pkSel],others=Object.keys(X.pk).filter(k=>k!==pkSel).sort(pkSort);
+    return `<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.status==='已確認'?' · 還沒收款':''}${o.personal?' · 自用':''}</div></div></div>
+    <ul class="lines">${L.map(l=>`<li class="got"><span>${esc(label({...l.it,q:l.n}))}</span>${bTag(l.a)}</li>`).join('')}${X.wait.map(w=>`<li class="fail"><span>${esc(label({...w.it,q:w.n}))}</span><em>還沒買到</em></li>`).join('')}</ul>
+    ${others.length?`<p class="muted" style="margin:2px 0">這張單還有：${others.map(k=>`${pkIcon(k)} ${esc(pkName(k))} ${X.pk[k].reduce((a,l)=>a+l.n,0)} 件${(o.pdone||{})[k]?'（已出）':''}`).join('、')}</p>`:''}
+    ${o.tog?'<p class="note">客人要全部到齊再一起出</p>':''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}
+    <div class="foot"><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" style="width:22px;min-height:22px" data-ppk="${esc(o.id)}" data-k="${esc(pkSel)}"${(o.ppk||{})[pkSel]?' checked':''}> 這包已包好</label><button data-pdone="${esc(o.id)}" data-k="${esc(pkSel)}">這包已出貨</button></div></article>`};
+  V.innerHTML=`<div class="chips" style="margin:14px 0 4px;flex-wrap:wrap">${keys.map(k=>`<button class="chip${k===pkSel?' on':''}" data-pks="${esc(k)}">${pkIcon(k)} ${esc(pkName(k))} ${P[k].length}</button>`).join('')}</div>
+  <p class="muted">一張單會照出貨方式和到貨批次拆成幾包。到貨批次在「採購 → 採買紀錄」每一趟下面設定。</p>
+  <section class="prod"><div class="ph"><b>${pkIcon(pkSel)} ${esc(pkName(pkSel))}</b><span class="muted">${list.length} 人・${nItems} 件</span></div><ul class="lines" style="padding:8px 14px 12px">${pick}</ul></section>
+  ${list.map(card).join('')}<div style="height:30px"></div>`;
 }
+async function pkDone(id,k,btn){const o=orders.find(x=>x.id===id);if(!o)return;
+  if(btn.textContent!=='確定出貨？'){btn.textContent='確定出貨？';return}
+  const A=alloc(),X=orderPkgs(o,A,batchAlloc(A)),pdone={...(o.pdone||{}),[k]:true};
+  const all=Object.keys(X.pk).every(x=>pdone[x])&&!X.wait.length;
+  try{await db.doc('orders/'+id).update({pdone,...(all?{status:'已出貨'}:{})});toast(all?'這張單全部出貨了':'已標記這包出貨')}catch(er){fail(er)}}
 
 /* ---------- 設定 ---------- */
 function vSetup(){
@@ -568,6 +639,8 @@ document.addEventListener('click',async e=>{
   if(b.id==='tripdone')return tripReview();
   if(b.id==='tripok')return tripCommit(b);
   if(ds.tundo)return tripUndo(ds.tundo,b);
+  if(ds.pks!=null){pkSel=ds.pks;return vPack()}
+  if(ds.pdone)return pkDone(ds.pdone,ds.k,b);
   if(ds.done){const p=prod(ds.done);try{await db.doc('products/'+p.id).update({done:!p.done})}catch(er){fail(er)}return}
   if(ds.camp)return enter(ds.camp);
   if(b.id==='campnew')return newCamp(b);
@@ -613,12 +686,15 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{
   const t=e.target,ds=t.dataset;
-  if(FZ()&&(ds.bset||ds.tset||ds.st||ds.pk)){toast('這一檔已凍結，要修改請先到「設定」解除凍結');render();return}
+  if(ds.ish!=null&&draft){const it=draft.items[+ds.ish];if(it){if(t.value)it.sh=t.value;else delete it.sh}return}
+  if(FZ()&&(ds.bset||ds.tset||ds.st||ds.pk||ds.ppk||ds.tarr)){toast('這一檔已凍結，要修改請先到「設定」解除凍結');render();return}
   try{
     if(ds.bset){const n=parseInt(t.value,10);if(Number.isFinite(n)&&n>=0)bump(ds.bset,ds.v,0,n);else vBuy();return}
     if(ds.tset){const n=parseInt(t.value,10);if(Number.isFinite(n)&&n>=0)tbump(ds.tset,ds.v,0,n);else vBuy();return}
     if(ds.st)await db.doc('orders/'+ds.st).update({status:t.value});
     if(ds.pk)await db.doc('orders/'+ds.pk).update({packed:t.checked});
+    if(ds.ppk){const o=orders.find(x=>x.id===ds.ppk);if(o)await db.doc('orders/'+o.id).update({ppk:{...(o.ppk||{}),[ds.k]:t.checked}})}
+    if(ds.tarr)await db.doc('trips/'+ds.tarr).update({arr:t.value});
   }catch(er){fail(er)}
 });
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
