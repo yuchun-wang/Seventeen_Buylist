@@ -533,7 +533,7 @@ function vPack(){
   const pick=Object.entries(tot).sort((x,y)=>x[0].localeCompare(y[0])).map(([k,n])=>{const[lb,a]=k.split('\u0000');return `<li><span>${esc(lb)} ×${n}</span>${bTag(a)}</li>`}).join('');
   const nItems=Object.values(tot).reduce((a,b)=>a+b,0);
   const card=o=>{const X=per[o.id],L=X.pk[pkSel],others=Object.keys(X.pk).filter(k=>k!==pkSel).sort(pkSort);
-    return `<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.status==='已確認'?' · 還沒收款':''}${o.personal?' · 自用':''}</div></div></div>
+    return `<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.personal?' · 自用':o.status==='已確認'?' · 還沒收款':''}</div></div></div>
     <ul class="lines">${L.map(l=>`<li class="got"><span>${esc(label({...l.it,q:l.n}))}</span>${bTag(l.a)}</li>`).join('')}${X.wait.map(w=>`<li class="fail"><span>${esc(label({...w.it,q:w.n}))}</span><em>還沒買到</em></li>`).join('')}</ul>
     ${others.length?`<p class="muted" style="margin:2px 0">這張單還有：${others.map(k=>`${pkIcon(k)} ${esc(pkName(k))} ${X.pk[k].reduce((a,l)=>a+l.n,0)} 件${(o.pdone||{})[k]?'（已出）':''}`).join('、')}</p>`:''}
     ${o.tog?'<p class="note">客人要全部到齊再一起出</p>':''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}
