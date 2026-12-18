@@ -960,7 +960,7 @@ function dSettle(R){
   const dt=t=>t?new Date(t).toLocaleDateString('zh-TW',{year:'numeric',month:'numeric',day:'numeric'}):'';
   const row=r=>`<div class="dsl"><span class="t"><a href="#" data-camp="${esc(r.c.id)}" style="color:inherit">${esc(r.c.title)}</a><small>${esc(ptOf(r.c))}${r.c.frozen?'':'・還沒凍結，數字可能還會變'}</small></span><span class="a">每人一半 ${nt(half(r))}</span><button data-settle="${esc(r.c.id)}">標記已結清</button></div>`;
   const drow=r=>`<div class="dsl"><span class="t"><span>${esc(r.c.title)}</span><small>${esc(ptOf(r.c))}・${dt(r.c.settled.at)} 結清${r.c.settled.by?'・'+esc(String(r.c.settled.by).split('@')[0]):''}</small></span><span class="a">${nt(half(r))}</span><button data-unsettle="${esc(r.c.id)}">改回未結</button></div>`;
-  return `<section class="dcard"><h3>跟合夥人結帳</h3><p class="muted">每一團和合夥人分完錢就按「標記已結清」。金額是這一團的利潤 ÷ 2。</p>
+  return `<section class="dcard"><h3>結帳</h3><p class="muted">每一團和合夥人分完錢就按「標記已結清」。金額是這一團的利潤 ÷ 2。</p>
   <div class="dk" style="margin:0 0 6px"><div class="${due.length?'hl':''}"><small>還沒結的團</small><b>${due.length} 團</b></div>${Object.entries(byP).map(([p,v])=>`<div><small>${esc(p)}・還沒結的每人一半</small><b>${n0(v)}</b></div>`).join('')}</div>
   ${due.map(row).join('')||'<p class="muted" style="margin:10px 0 0">這個篩選範圍的團都結清了 ✓</p>'}
   ${done.length?`<details style="margin-top:12px"><summary class="muted" style="cursor:pointer">已結清 ${done.length} 團</summary>${done.map(drow).join('')}</details>`:''}</section>`;
