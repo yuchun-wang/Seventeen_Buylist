@@ -36,6 +36,41 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 #stat{font-size:14px;color:var(--warn);background:var(--warnbg);border-radius:10px;padding:8px 12px;margin-top:14px}
 #stat:empty{display:none}
 </style>
+<style>
+/* 儀表板 */
+.dk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.dk div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.dks{margin:0;display:flex;flex-wrap:wrap;flex:1 1 300px}.dks div{flex:1 1 96px;padding:8px 10px}.dks b{font-size:clamp(15px,4.2vw,19px);white-space:nowrap}
+.dk .hl{background:var(--rosebg);border-color:transparent}
+.dk small{display:block;font-size:12px;color:var(--mute)}.dk b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.dcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:14px 0}
+.dcard h3{margin:0 0 2px;font-size:18px}.dcard>.muted{margin:0 0 10px}
+.dtw{overflow-x:auto;margin:0 -16px;padding:0 16px}
+.dt{border-collapse:collapse;width:100%;min-width:720px;font-size:14px;font-variant-numeric:tabular-nums}
+.dt th{font-size:12px;color:var(--mute);font-weight:500;text-align:right;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.dt td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.dt th:first-child,.dt td:first-child,.dt th:nth-child(2),.dt td:nth-child(2),.dt th:nth-child(3),.dt td:nth-child(3){text-align:left}
+.dt td:first-child{white-space:normal;min-width:170px}
+.dt tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--ink)}
+.dt .neg{color:var(--rose)}.dt a{color:inherit;font-weight:500}
+.dst{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--mute)}
+.dbr{display:grid;grid-template-columns:28px minmax(0,1fr) 40px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.dbr.w{grid-template-columns:minmax(0,1fr) auto}
+.dbar{display:block;height:12px;background:var(--line);border-radius:6px;overflow:hidden}.dbar i{display:block;height:100%;background:var(--band);border-radius:6px}
+.dbar.r i{background:var(--rose)}.dbr.w .dbar{grid-column:1/-1;height:10px}
+.dbr em{font-style:normal;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 14px}
+.dsk{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 18px}
+.dsk h4{margin:10px 0 2px;font-size:15px;display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--ink);padding-bottom:4px}
+.dsk h4 span{font-weight:400;font-size:12px;color:var(--mute)}
+.dsk label{display:flex;gap:10px;align-items:center;min-height:48px;padding:6px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.dsk input{width:20px;min-height:20px;flex:none;margin:0;accent-color:var(--band)}
+.dsk .nm{flex:1;display:flex;flex-direction:column;font-size:14px;line-height:1.35}.dsk .nm small{font-size:12px;color:var(--mute)}
+.dsk .pr{font-size:14px;font-variant-numeric:tabular-nums}
+.dsk label.sold .nm>span,.dsk label.sold .pr{text-decoration:line-through;color:var(--mute)}
+.dsk label.sold{background:var(--bg)}
+.dtip{background:var(--warnbg);color:var(--ink);border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
+</style>
 <header><img class="ill" src="/deco.svg" alt="">
 <div class="wrap"><h1 id="ttl">代購訂單</h1><p>進貨看「採購」，接單看「訂單」，兩個人同時開也會即時同步<span id="who"></span></p></div></header>
 <nav id="nav"><a href="#buy" data-v="buy">採購</a><a href="#orders" data-v="orders">訂單</a><a href="#req" data-v="req">申請</a><a href="#new" data-v="new">＋新增</a><a href="#pack" data-v="pack">包貨</a><a href="#setup" data-v="setup">設定</a></nav>
@@ -167,7 +202,7 @@ nav[hidden]{display:none!important}
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const INAPP=/FBAN|FBAV|FB_IAB|Instagram|Barcelona|Threads|Line\/|MicroMessenger|KAKAOTALK|; wv\)/i.test(navigator.userAgent);
-import {initializeFirestore,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,FieldPath,increment,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,collection,doc,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,FieldPath,increment,query,where,getDocs,getDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const FIREBASE_CONFIG=window.FIREBASE_CONFIG;
 if(!FIREBASE_CONFIG){document.getElementById("stat").textContent="還沒設定 Firebase。";throw new Error("no config")}
 {
@@ -198,7 +233,7 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clea
 // 凍結：已結束的檔期只能看，不能改，也不做任何背景寫入
 const FZ=()=>!!(CAMP&&CAMP.frozen);let ALLOWW=false;
 // 凍結時還能按的（只看、複製、切換篩選），其他按鈕一律停用
-const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.f||ds.fb!=null||ds.trk||ds.msg||ds.mk||['tripcopy','campnew','dimport','namecopy','mcopy','stockcopy','mclose','exportall','fcancel'].includes(b.id))};
+const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.f||ds.fb!=null||ds.trk||ds.msg||ds.mk||['tripcopy','campnew','dimport','namecopy','mcopy','stockcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
 const fail=e=>{if(e&&e.code==='frozen'){toast('這一檔已凍結，要修改請先到「設定」解除凍結');return}console.error(e);if(e&&e.code==='resource-exhausted'){$('#stat').textContent='⚠️ 今天的免費額度用完了，改動暫時存不進去（台灣時間下午 4 點後恢復）';return}toast(e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'這個帳號沒有權限，請用指定的 Google 帳號登入':'儲存失敗，再試一次')};
 const prod=id=>products.find(p=>p.id===id);
 const norm=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
@@ -208,7 +243,7 @@ const label=it=>{const p=prod(it.p);return (p?p.name:'?')+(vname(it.v)?' '+it.v:
 const sortedP=()=>[...products].sort((a,b)=>(a.sort??99)-(b.sort??99));
 const clone=o=>JSON.parse(JSON.stringify(o));
 let STAGE=false;
-const bought=(p,v)=>((pend[p.id]&&v in pend[p.id])?pend[p.id][v]:((p.bought||{})[v]||0))+(STAGE?(trip.items[p.id+'|'+v]||0):0);
+const bought=(p,v)=>((!XC&&pend[p.id]&&v in pend[p.id])?pend[p.id][v]:((p.bought||{})[v]||0))+(STAGE?(trip.items[p.id+'|'+v]||0):0);
 const stagedAlloc=()=>{STAGE=true;try{return alloc()}finally{STAGE=false}};
 
 // Ruby 和 Hunghua 的單（含自用）永遠最優先分配
@@ -591,6 +626,7 @@ function render(){
   $('#nav a[data-v=orders]').innerHTML='訂單'+(tq?`<span class="n">${tq} 待報價</span>`:'');
   $('#ttl').textContent=cfg.title||'代購訂單';
   const pq=reqs.filter(r=>r.status==='pending').length;$('#nav a[data-v=req]').innerHTML='申請'+(pq?`<span class="n">${pq}</span>`:'');
+  if(view==='dash')return vDash();
   if(view==='camp'||!CAMP)return showCamps();
   if(FZ()&&view==='new'){view='orders';history.replaceState(null,'','#orders')}
   $('#nav a[data-v=new]').hidden=FZ();
@@ -627,6 +663,7 @@ function migrateZhe(){if(tripped||zBusy||!db||!CAMP||!CAMP.legacy)return;fixArs(
 function onData(){
   if(!got.p||!got.o||!got.c)return;if(!FZ()){syncPub();migrateZhe();syncCamp()}
   if(CAMP&&CAMP.legacy&&!renamed&&db&&!FZ()){renamed=true;for(const p of products)if(/坐娃|零錢包/.test(p.name||'')&&p.off===undefined)db.doc('products/'+p.id).update({off:true}).catch(fail);for(const o of orders)if(/合[伙夥]人/.test(o.customer||''))db.doc('orders/'+o.id).update({customer:o.customer.replace(/合[伙夥]人\s*/g,'Hunghua ').trim()}).catch(fail)}if(!/⚠️/.test($('#stat').textContent))$('#stat').textContent='';
+  if(view==='dash'){first=false;return}
   if(first){first=false;return render()}
   $('#ttl').textContent=cfg.title||'代購訂單';
   if(view==='new'){dupCheck();return}if(view==='setup'){const ae=document.activeElement;if(!setDirty&&!(ae&&V.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))render();return}
@@ -646,9 +683,13 @@ document.addEventListener('click',async e=>{
   if(ds.pks!=null){pkSel=ds.pks;return vPack()}
   if(ds.pdone)return pkDone(ds.pdone,ds.k,b);
   if(ds.done){const p=prod(ds.done);try{await db.doc('products/'+p.id).update({done:!p.done})}catch(er){fail(er)}return}
-  if(ds.camp)return enter(ds.camp);
+  if(b.id==='dopen')return openDash();
+  if(b.id==='dback')return showCamps();
+  if(b.id==='dref'){b.disabled=true;b.textContent='讀取中…';await loadDash(true);return vDash()}
+  if(ds.df){const[k,v]=ds.df.split(':');DS.f[k]=v;const y=scrollY;vDash();scrollTo(0,y);return}
+  if(b.id==='daliassave'){const t=$('#dalias').value;try{await db.doc('dash/main').set({alias:t},true);DS.meta.alias=t;toast('已儲存');vDash()}catch(er){if(er&&er.code==='permission-denied')toast('資料庫規則還沒開放 dash/main，請照 PR 說明加一行規則');else fail(er)}return}
+  if(ds.camp){e.preventDefault();return enter(ds.camp)}
   if(b.id==='campnew')return newCamp(b);
-  if(b.id==='dimport')return legacyImport(b);
   if(ds.f){fst=ds.f;return oList()}
   if(ds.rok)return reqAct('o',ds.rok,b);if(ds.rmerge)return reqAct('m',ds.rmerge,b);if(ds.rno)return reqAct('n',ds.rno,b);
   if(ds.fb!=null){fbuy=fbuy===ds.fb?'':ds.fb;return oList()}
@@ -690,6 +731,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{
   const t=e.target,ds=t.dataset;
+  if(ds.tick!=null)return dTick(t);
   if(ds.ish!=null&&draft){const it=draft.items[+ds.ish];if(it){if(t.value)it.sh=t.value;else delete it.sh}return}
   if(FZ()&&(ds.bset||ds.tset||ds.st||ds.pk||ds.ppk||ds.tarr)){toast('這一檔已凍結，要修改請先到「設定」解除凍結');render();return}
   try{
@@ -792,29 +834,141 @@ async function unfreezeCamp(b){
   ALLOWW=true;try{await db.doc('campaigns/'+CID).set({frozen:false},true);CAMP.frozen=false;toast('已解除凍結');render();onData()}catch(e){fail(e);b.disabled=false}finally{ALLOWW=false}
 }
 // 匯入 Notion 舊團：只寫 campaigns/{id}，用固定 id，重按會覆蓋同一份資料
-async function legacyImport(b){
-  if(!impArm){impArm=true;b.textContent='確定匯入？';return}
-  impArm=false;b.disabled=true;b.textContent='匯入中…';ALLOWW=true;
-  try{const get=async f=>(await fetch('/app/'+f,{cache:'no-store'})).json();
-    const f=$('#oldfile')&&$('#oldfile').files[0];let O={};
-    if(f){try{O=JSON.parse(await f.text()).camps||{}}catch(er){throw new Error('訂單檔讀不出來，請確認選的是「舊團訂單-匯入用.json」')}}
-    const d=await get('legacy-import.json');let k=0,n=0;
-    // 一團一批寫入（最大的 Ice Cream 約 90 筆，Firestore 一批上限 500）
-    for(const c of d.campaigns){const L=O[c.id],base='campaigns/'+c.id;
-      const ops=[['merge',base,{title:c.title,open:false,imported:true,frozen:true,frozenAt:Date.now(),ordersIn:!!L,createdAt:Date.parse(c.month+'-01T00:00:00+08:00'),month:c.month,partner:c.partner,status:c.status,rates:c.rates,summary:c.summary,expenses:c.expenses,selfUse:c.selfUse||null}]];
-      if(L){ops.push(['set',base+'/config/main',L.config]);for(const[id,p]of Object.entries(L.products))ops.push(['set',base+'/products/'+id,p]);for(const[id,o]of Object.entries(L.orders))ops.push(['set',base+'/orders/'+id,o])}
-      await db.ops(ops);n+=ops.length;b.textContent=`匯入中… ${++k}/${d.campaigns.length}`}
-    toast(f?`已匯入 ${k} 團（${n} 筆資料）`:`已匯入 ${k} 團的總數；沒有選訂單檔，所以沒有匯入訂單`);if(f)$('#oldfile').value=''}catch(e){fail(e);b.disabled=false;b.textContent='匯入舊團'}finally{ALLOWW=false}
+/* ---------- 儀表板：跨檔期的收益、成員、客人、管道、雜支、庫存 ---------- */
+// 只用一次性讀取（不掛即時監聽）；已凍結的檔期這次開網頁只讀一次，之後用記憶體裡的
+const MEM=['喆','漢','秀','俊','榮','圓','勳','八','奎','碩','寛','率','燦'];
+const memOf=(p,v)=>{const s=String(v||'').replace(/哲/g,'喆');if(MEM.includes(s))return s;const n=String(p&&p.name||'').replace(/哲/g,'喆');return MEM.find(m=>n.includes(m))||''};
+// Ice Cream 那團沒填管道的單都是 Threads 私訊
+const CHFIX={n202606icecream:{'其他':'Threads','':'Threads'}};
+const DS={c:{},meta:{alias:''},metaGot:false,f:{pt:'all',yr:'all',st:'all'},busy:false,err:''};
+let XC=false;
+const rawCol=async p=>(await getDocs(collection(fs,...p.split('/')))).docs.map(d=>({id:d.id,...d.data()}));
+const rawDoc=async p=>{const s=await getDoc(doc(fs,...p.split('/')));return s.exists()?s.data():null};
+const cbase=c=>c.legacy?'':'campaigns/'+c.id+'/';
+const dCamps=()=>camps.filter(c=>c.title&&!c.hidden);
+async function loadDash(force){
+  if(DS.busy)return;DS.busy=true;DS.err='';
+  try{
+    const need=dCamps().filter(c=>force||!DS.c[c.id]||!c.frozen||DS.c[c.id].fz!==c.frozenAt);
+    await Promise.all(need.map(async c=>{const b=cbase(c);
+      const [P,O,C,T]=await Promise.all([rawCol(b+'products'),rawCol(b+'orders'),rawDoc(b+'config/main'),c.frozen?Promise.resolve([]):rawCol(b+'trips')]);
+      DS.c[c.id]={products:P,orders:O,cfg:{...CFG_DEF,...(C||{})},trips:T,fz:c.frozenAt}}));
+    try{const m=await rawDoc('dash/main');DS.meta={alias:'',...(m||{})}}catch(e){console.warn('dash meta',e)}
+    DS.metaGot=true;
+  }catch(e){console.error(e);DS.err=e&&e.code==='resource-exhausted'?'今天的免費讀取額度用完了，台灣時間下午 4 點後再開':'讀取資料失敗，請按「重新整理數字」再試一次'}
+  DS.busy=false;
 }
+// 暫時把別的檔期的資料換進來，沿用同一套分配邏輯（alloc／info）
+function withCamp(d,fn){const s=[products,orders,cfg,trips];products=d.products;orders=d.orders;cfg=d.cfg;trips=d.trips||[];XC=true;try{return fn()}finally{XC=false;[products,orders,cfg,trips]=s}}
+const aliasMap=()=>{const m={};for(const ln of String(DS.meta.alias||'').split(/\n/)){const x=ln.split(/[=＝]/).map(norm).filter(Boolean);for(const a of x.slice(1))m[a]=x[0]}return m};
+function campCalc(c){
+  const d=c.id===CID&&got.p&&got.o&&got.c?{products,orders,cfg,trips}:DS.c[c.id];if(!d)return null;
+  return withCamp(d,()=>{
+    const A=alloc();let rev=0,sp={},can=0,tot=0;const os=[],mem={};
+    for(const o of orders){if(o.personal)continue;tot++;if(o.status==='取消'){can++;continue}
+      const I=info(o,A);rev+=I.due;let n=0;
+      for(const l of I.lines){cadd(sp,prod(l.it.p),l.r.g);n+=l.r.g;const m=memOf(prod(l.it.p),l.it.v);if(m&&l.r.g)mem[m]=(mem[m]||0)+l.r.g}
+      const ch=((CHFIX[c.id]||{})[o.channel||'']??o.channel)||'其他';
+      os.push({cu:norm(o.customer),raw:String(o.customer||'').replace(/^@/,''),ch,due:I.due,vip:VIP(o)===0,n})}
+    // 庫存：每件沒分出去的，照採購紀錄的先後找出是哪一趟到的（晚到的排在後面）
+    const stock=[];
+    if(!c.frozen){const T=[...trips].sort((a,b)=>(a.at||0)-(b.at||0));
+      for(const p of sortedP())for(const v of Object.keys(p.bought||{})){const k=p.id+'|'+v,left=A.left[k]||0;if(left<=0)continue;
+        const total=bought(p,v);let inT=0;const q=[];for(const t of T){const n=(t.items||{})[k]||0;if(n>0){q.push({a:t.arr||'',n});inT+=n}}if(total>inT)q.unshift({a:'',n:total-inT});
+        let skip=total-left;const arr=[];for(const l of q){let n=l.n;const s=Math.min(skip,n);skip-=s;n-=s;for(let i=0;i<n;i++)arr.push(l.a)}
+        stock.push({k,name:p.name,v:vname(v),left,price:Number(p.twd)||0,cost:Math.round((p.hkd||0)*RT(PC(p))),arr})}}
+    // 成本＝賣出的＋庫存（錢已經花了），自用不算
+    return{rev,cost:ctw(sp)+stock.reduce((a,x)=>a+x.left*x.cost,0),can,tot,os,mem,stock};
+  });
+}
+const yrOf=c=>{const t=/^(\d{4})/.exec(c.month||c.title||'');return t?t[1]:(c.createdAt?String(new Date(c.createdAt).getFullYear()):'')};
+const ptOf=c=>c.partner||'Hunghua';
+const mkOf=c=>{const t=/^(\d{4})(\d{2})/.exec(c.title||'');return c.month||(t?t[1]+'-'+t[2]:'')||(c.createdAt?new Date(c.createdAt).toISOString().slice(0,7):'')};
+function campRow(c){
+  const k=campCalc(c),exp=(c.expenses||(DS.c[c.id]&&DS.c[c.id].cfg.expenses)||[]).reduce((a,e)=>a+(Number(e.twd)||0),0);
+  // 已凍結的舊團用核對過的總數；還沒凍結的照網站上的訂單即時算（只算已經分給客人的）
+  let rev,cost;if(c.frozen&&c.summary){rev=(c.summary.sales||0)+(c.summary.shipFee||0);cost=c.summary.cost||0}else{rev=k?k.rev:0;cost=k?Math.round(k.cost):0}
+  return{c,k,rev,cost,exp,profit:rev-cost-exp};
+}
+function vDash(){
+  view='dash';$('#nav').hidden=true;$('#ttl').textContent='儀表板';
+  if(!DS.metaGot&&!DS.busy){V.innerHTML='<p class="empty">讀取各檔期的資料中…</p>';loadDash().then(()=>{if(view==='dash')vDash()});return}
+  if(DS.busy){V.innerHTML='<p class="empty">讀取各檔期的資料中…</p>';return}
+  const F=DS.f,AL=aliasMap(),cu=x=>AL[x]||x;
+  const all=dCamps().map(campRow);
+  const yrs=[...new Set(all.map(r=>yrOf(r.c)).filter(Boolean))].sort();
+  const pts=[...new Set(all.map(r=>ptOf(r.c)))].sort((a,b)=>(a!=='Hunghua')-(b!=='Hunghua')||a.localeCompare(b));
+  const R=all.filter(r=>(F.pt==='all'||ptOf(r.c)===F.pt)&&(F.yr==='all'||yrOf(r.c)===F.yr)&&(F.st==='all'||(F.st==='live'?!r.c.frozen:!!r.c.frozen)))
+    .sort((a,b)=>mkOf(b.c).localeCompare(mkOf(a.c))||(b.c.createdAt||0)-(a.c.createdAt||0));
+  const S=k=>R.reduce((a,r)=>a+r[k],0),rev=S('rev'),cost=S('cost'),exp=S('exp'),pf=rev-cost-exp,nLive=R.filter(r=>!r.c.frozen).length;
+  const pct=(a,b)=>b?(Math.round(a/b*1000)/10)+'%':'—',n0=n=>Math.round(n).toLocaleString();
+  // 客人：同一個帳號在幾團下過單（取消的不算，Ruby／Hunghua 自己的不算）
+  const C={};for(const r of R){if(!r.k)continue;for(const o of r.k.os){if(o.vip)continue;const id=cu(o.cu);const x=C[id]??={name:o.raw,camps:new Set(),rev:0};x.camps.add(r.c.id);x.rev+=o.due}}
+  const CL=Object.values(C),rep=CL.filter(x=>x.camps.size>1),one=CL.filter(x=>x.camps.size===1);
+  const cRev=CL.reduce((a,x)=>a+x.rev,0),rRev=rep.reduce((a,x)=>a+x.rev,0),avg=L=>L.length?L.reduce((a,x)=>a+x.rev,0)/L.length:0;
+  const top=[...rep].sort((a,b)=>b.camps.size-a.camps.size||b.rev-a.rev).slice(0,8);
+  const repIn=r=>{if(!r.k)return '—';const s=new Set(r.k.os.filter(o=>!o.vip).map(o=>cu(o.cu)));return [...s].filter(x=>C[x]&&C[x].camps.size>1).length+'/'+s.size};
+  // 成員：照團體順序
+  const M={};for(const r of R)if(r.k)for(const m in r.k.mem)M[m]=(M[m]||0)+r.k.mem[m];
+  const mMax=Math.max(1,...Object.values(M)),mTot=Object.values(M).reduce((a,b)=>a+b,0);
+  const CH={};let nOrd=0;for(const r of R)if(r.k)for(const o of r.k.os){CH[o.ch]=(CH[o.ch]||0)+1;nOrd++}
+  const chL=Object.entries(CH).sort((a,b)=>b[1]-a[1]);
+  const EX={};for(const r of R)for(const e of (r.c.expenses||(DS.c[r.c.id]&&DS.c[r.c.id].cfg.expenses)||[])){const t=e.type||'其他';EX[t]=(EX[t]||0)+(Number(e.twd)||0)}
+  const exL=Object.entries(EX).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  const chip=(k,v,t)=>`<button class="chip${F[k]===v?' on':''}" data-df="${k}:${esc(v)}">${esc(t)}</button>`;
+  const stBadge=c=>`<span class="dst">${esc(c.frozen?'已凍結':(c.status||'進行中'))}</span>`;
+  const rows=R.map(r=>`<tr><td><a href="#" data-camp="${esc(r.c.id)}">${esc(r.c.title)}</a>${r.c.frozen?'':' <span class="muted">（即時）</span>'}</td><td>${esc(ptOf(r.c))}</td><td>${stBadge(r.c)}</td><td>${n0(r.rev)}</td><td>${n0(r.cost)}</td><td>${n0(r.exp)}</td><td class="${r.profit<0?'neg':''}"><b>${n0(r.profit)}</b></td><td class="${r.profit<0?'neg':''}">${pct(r.profit,r.rev)}</td><td>${r.k?r.k.can+'/'+r.k.tot:'—'}</td><td>${repIn(r)}</td></tr>`).join('');
+  V.innerHTML=`<div class="row" style="margin-top:14px;justify-content:space-between;align-items:center"><button id="dback">← 回到檔期</button><button id="dref">重新整理數字</button></div>
+  ${DS.err?`<div class="dtip">${esc(DS.err)}</div>`:''}
+  <div class="chips" style="margin-top:6px"><span class="muted" style="align-self:center">合夥人</span>${chip('pt','all','全部')}${pts.map(p=>chip('pt',p,p)).join('')}</div>
+  <div class="chips" style="margin-top:6px"><span class="muted" style="align-self:center">期間</span>${chip('yr','all','全部')}${yrs.map(y=>chip('yr',y,y)).join('')}<span class="muted" style="align-self:center;margin-left:8px">狀態</span>${chip('st','all','全部')}${chip('st','live','未凍結')}${chip('st','fz','已凍結')}</div>
+  <div class="dk"><div><small>營收</small><b>${n0(rev)}</b><small>NT$・含加收運費</small></div><div><small>成本</small><b>${n0(cost)}</b><small>NT$</small></div><div><small>雜支</small><b>${n0(exp)}</b><small>機票、運費、包材</small></div><div class="hl"><small>利潤</small><b>${n0(pf)}</b><small>利潤率 ${pct(pf,rev)}</small></div><div class="hl"><small>每人一半</small><b>${n0(pf/2)}</b><small>利潤 ÷ 2</small></div><div><small>團數</small><b>${R.length}</b><small>${nLive?`其中 ${nLive} 團未凍結`:'全部已凍結'}</small></div></div>
+  ${nLive?`<p class="muted" style="margin:-4px 0 0">未凍結的團照網站訂單即時算：營收只算已經分給客人的，成本包含庫存（錢已經花了）；庫存賣掉、建單之後營收才會加上。</p>`:''}
+  <section class="dcard"><h3>各團比較</h3><p class="muted">新的在上面，點團名可以進去看每一張單。手機可以左右滑。</p><div class="dtw"><table class="dt"><thead><tr><th>團</th><th>合夥人</th><th>狀態</th><th>營收</th><th>成本</th><th>雜支</th><th>利潤</th><th>利潤率</th><th>取消</th><th>回頭客</th></tr></thead><tbody>${rows||'<tr><td colspan="10">沒有符合的團</td></tr>'}</tbody>
+  <tfoot><tr><td>合計（${R.length} 團）</td><td></td><td></td><td>${n0(rev)}</td><td>${n0(cost)}</td><td>${n0(exp)}</td><td>${n0(pf)}</td><td>${pct(pf,rev)}</td><td>${R.reduce((a,r)=>a+(r.k?r.k.can:0),0)}/${R.reduce((a,r)=>a+(r.k?r.k.tot:0),0)}</td><td>${rep.length} 人</td></tr></tfoot></table></div></section>
+  ${dStock()}
+  <div class="dgrid"><section class="dcard"><h3>成員排行</h3><p class="muted">賣出件數（有標成員的商品），照團體順序</p>${MEM.map(m=>`<div class="dbr"><b>${m}</b><span class="dbar"><i style="width:${Math.round((M[m]||0)/mMax*100)}%"></i></span><em>${M[m]||0}</em></div>`).join('')}<p class="muted" style="margin:10px 0 0">共 ${mTot} 件</p></section>
+  <section class="dcard"><h3>客人</h3><p class="muted">${R.length} 團，同一個帳號在不同團下單就算回頭客（取消的單不算）</p>
+  <div class="dk" style="grid-template-columns:1fr 1fr;margin:0 0 10px"><div><small>客人／回頭客</small><b>${CL.length}／${rep.length}</b></div><div class="hl"><small>回頭客營收占比</small><b>${pct(rRev,cRev)}</b></div><div><small>回頭客平均每人</small><b>${n0(avg(rep))}</b></div><div><small>只下一團平均每人</small><b>${n0(avg(one))}</b></div></div>
+  <table class="dt" style="min-width:0"><thead><tr><th>下最多團的客人</th><th></th><th></th><th>團數</th><th>合計 NT$</th></tr></thead><tbody>${top.map(x=>`<tr><td colspan="3">@${esc(x.name)}</td><td>${x.camps.size} 團</td><td>${n0(x.rev)}</td></tr>`).join('')||'<tr><td colspan="5">還沒有回頭客</td></tr>'}</tbody></table>
+  <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">同一個人有兩個帳號（打錯字）時，在這裡合併</summary><p class="muted" style="margin:6px 0">一行一組，用 = 連起來，例如 <code>正確帳號 = 打錯的帳號</code></p><textarea id="dalias" rows="3">${esc(DS.meta.alias||'')}</textarea><div class="row" style="margin:6px 0 0"><button id="daliassave">儲存</button></div></details></section></div>
+  <div class="dgrid"><section class="dcard"><h3>下單管道</h3><p class="muted">成交的單（${nOrd} 張，取消的不算）</p>${chL.map(([k,n])=>`<div class="dbr w"><span>${esc(k)}</span><em>${n} 張・${pct(n,nOrd)}</em><span class="dbar"><i style="width:${Math.round(n/Math.max(1,chL[0][1])*100)}%"></i></span></div>`).join('')||'<p class="muted">沒有資料</p>'}</section>
+  <section class="dcard"><h3>雜支結構</h3><p class="muted">${R.length} 團合計 NT$${n0(exp)}</p>${exL.map(([k,n])=>`<div class="dbr w"><span>${esc(k)}</span><em>${n0(n)}・${pct(n,exp)}</em><span class="dbar r"><i style="width:${Math.round(n/Math.max(1,exL[0][1])*100)}%"></i></span></div>`).join('')||'<p class="muted">沒有雜支</p>'}</section></div><div style="height:30px"></div>`;
+}
+// 庫存待賣清單：沒分給任何人的每一件；賣掉就勾，之後到那一團建單，那件就會自動從清單消失
+const tickOf=(cid,s)=>{const c=camps.find(x=>x.id===cid);const t=((c&&c.ticks)||{})[s.k];if(!t)return 0;return Math.max(0,Math.min(s.left,(t.n||0)-Math.max(0,(t.at||0)-s.left)))};
+function dStock(){
+  const G=[];let left=0,cost=0,rev=0,sold=0;
+  for(const r of dCamps().filter(c=>!c.frozen).map(c=>({c,k:campCalc(c)}))){if(!r.k||!r.k.stock.length)continue;const its=[];
+    for(const s of r.k.stock){const tk=tickOf(r.c.id,s);for(let i=0;i<s.left;i++){const on=i>=s.left-tk;its.push({s,on,a:s.arr[i]||''});if(on)sold++;else{left++;cost+=s.cost;rev+=s.price}}}
+    G.push({c:r.c,its})}
+  if(!G.length)return `<section class="dcard"><h3>庫存待賣清單</h3><p class="muted" style="margin:0">未凍結的團目前沒有庫存（買到的都分給客人了）。</p></section>`;
+  return `<section class="dcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 14px;align-items:flex-end"><div><h3>庫存待賣清單</h3><p class="muted" style="margin:0">買了但還沒分給任何人的每一件。賣掉就勾起來；之後到那一團建單，這件就會自動從清單消失。</p></div>
+  <div class="dk dks"><div><small>還剩</small><b>${left} 件</b></div><div><small>壓著的成本 NT$</small><b>${Math.round(cost).toLocaleString()}</b></div><div class="hl"><small>全部賣掉可收 NT$</small><b>${Math.round(rev).toLocaleString()}</b></div></div></div>
+  <div class="dsk">${G.map(g=>`<div><h4><a href="#" data-camp="${esc(g.c.id)}" style="color:inherit">${esc(g.c.title)}</a><span>${g.its.filter(x=>!x.on).length} 件</span></h4>${g.its.map(x=>`<label class="${x.on?'sold':''}"><input type="checkbox" data-tick="${esc(g.c.id)}" data-k="${esc(x.s.k)}"${x.on?' checked':''}><span class="nm"><span>${esc(x.s.name+(x.s.v?'・'+x.s.v:''))}</span><small>${[x.on?'已賣出，記得到這團建單':'',x.a,'成本 '+x.s.cost.toLocaleString()].filter(Boolean).join('・')}</small></span><span class="pr">NT$${x.s.price.toLocaleString()}</span></label>`).join('')}</div>`).join('')}</div>
+  ${sold?`<div class="dtip">勾掉的 ${sold} 件還沒算進營收。到那一團的「＋新增」建單後，營收會自動加上，這件也會從清單拿掉。</div>`:''}</section>`;
+}
+async function dTick(el){
+  const cid=el.dataset.tick,k=el.dataset.k,c=camps.find(x=>x.id===cid);if(!c)return;const r=campCalc(c);const s=r&&r.stock.find(x=>x.k===k);if(!s)return vDash();
+  const n=Math.max(0,Math.min(s.left,tickOf(cid,s)+(el.checked?1:-1))),val={n,at:s.left};
+  // 存在那一團自己的資料上（campaigns/{id}.ticks）
+  (c.ticks??={})[k]=val;const y=scrollY;vDash();scrollTo(0,y);
+  try{await db.doc('campaigns/'+cid).set({ticks:{[k]:val}},true)}catch(e){fail(e)}
+}
+function openDash(){flushPub();view='dash';vDash()}
 function showCamps(){
   view='camp';$('#nav').hidden=true;$('#ttl').textContent='選擇檔期';$('#stat').textContent='';
-  const L=[...camps].filter(c=>!c.imported).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));const nImp=camps.filter(c=>c.imported).length;
-  const OLD=camps.filter(c=>c.imported).sort((a,b)=>(b.month||'').localeCompare(a.month||''));
-  V.innerHTML=`<h2>檔期</h2><p class="lede">每一檔的商品、訂單、採購紀錄和設定都分開存。客人的追蹤連結不受影響。</p>
-    ${L.map(c=>`<article class="slip"><div class="top"><div><b class="cust">${esc(c.title||'（沒有名稱）')}</b><div class="muted">${c.frozen?'🔒 已結束凍結':c.open?'🛒 開放網站下單中':'沒有開放網站下單'}${c.id===CID?' ・ 目前這一檔':''}</div></div><button class="pri" data-camp="${esc(c.id)}" style="white-space:nowrap">進入</button></div></article>`).join('')||'<p class="empty">還沒有檔期</p>'}
+  // 依月份排（新的在上）；沒有 month 的用建立時間
+  const mk=c=>{const t=/^(\d{4})(\d{2})/.exec(c.title||'');return c.month||(t?t[1]+'-'+t[2]:'')||(c.createdAt?new Date(c.createdAt).toISOString().slice(0,7):'')};
+  const srt=L=>[...L].sort((a,b)=>mk(b).localeCompare(mk(a))||(b.createdAt||0)-(a.createdAt||0));
+  const LIVE=srt(camps.filter(c=>!c.frozen)),FROZEN=srt(camps.filter(c=>c.frozen));
+  const row=c=>{const sub=[c.frozen?'🔒 已凍結':c.open?'🛒 開放網站下單中':'沒有開放網站下單',c.partner||'',c.id===CID?'目前這一檔':''].filter(Boolean).join(' ・ ');
+    const go=!c.imported||c.ordersIn;
+    return `<article class="slip"><div class="top"><div><b class="cust">${esc(c.title||'（沒有名稱）')}</b><div class="muted">${esc(sub)}</div></div>${go?`<button${c.frozen?'':' class="pri"'} data-camp="${esc(c.id)}" style="white-space:nowrap">進入</button>`:''}</div></article>`};
+  V.innerHTML=`<div class="row" style="margin-top:14px"><button class="pri" id="dopen">📊 儀表板</button></div><h2>未凍結</h2><p class="lede">還在進行的檔期。每一檔的商品、訂單、採購紀錄和設定都分開存，客人的追蹤連結不受影響。</p>
+    ${LIVE.map(row).join('')||'<p class="empty">沒有進行中的檔期</p>'}
     <h2>開新檔期</h2><div class="set form"><label for="cnew">檔期名稱</label><input id="cnew" placeholder="例如 202703 ○○○ 香港快閃"><p class="muted" style="margin:6px 0">新檔期從空白開始，商品要到「設定」自己新增。匯率、私訊帳號、匯款資訊、追蹤訊息範本會沿用目前這一檔的設定。</p><div class="row" style="margin-bottom:0"><button class="pri" id="campnew">建立並進入</button></div></div>
-    ${OLD.length?`<h2>舊團</h2><p class="muted">從 Notion 匯入的舊團，點進去可以看每一張單。舊團都是凍結的，只能看、不能改。</p>${OLD.map(c=>`<div class="slip"><div class="top"><div><b class="cust">${esc(c.title||'')}</b><div class="muted">🔒 舊團・${esc(c.partner||'')}${c.ordersIn?'':'・還沒匯入訂單'}</div></div>${c.ordersIn?`<button data-camp="${esc(c.id)}">進入</button>`:''}</div></div>`).join('')}`:''}
-    <h2>匯入 Notion 舊團</h2><div class="set"><p class="muted">把 Notion「代購生意」裡 14 個已核對過的舊團（202508～202606）存進資料庫，包含每一張單。匯入後會出現在上面的「舊團」，點進去就能看每一張單，不影響現在的檔期。${nImp?`目前已匯入 ${nImp} 團${camps.some(c=>c.imported&&!c.ordersIn)?'，但還沒有訂單：按一次「匯入舊團」把訂單補進來':''}；再按一次會用同一份資料覆蓋。`:''}</p><label for="oldfile">訂單檔（Claude 傳給你的「舊團訂單-匯入用.json」）</label><input type="file" id="oldfile" accept=".json,application/json" style="margin-bottom:10px"><p class="muted" style="margin:0 0 8px">訂單檔裡有客人的帳號，所以沒有放在網站上，要從你的手機或電腦選。</p><div class="row" style="margin-bottom:0"><button class="pri" id="dimport">${nImp?'重新匯入舊團':'匯入舊團'}</button></div></div><div style="height:30px"></div>`;
+    ${FROZEN.length?`<h2>已凍結</h2><p class="muted">已經結束的檔期，點進去只能看、不能改，也不會在背景寫入資料庫。要修改請進去「設定」解除凍結。</p>${FROZEN.map(row).join('')}`:''}<div style="height:30px"></div>`;
 }
 function pickCamp(){
   let want=new URLSearchParams(location.search).get('c');if(!want){try{want=localStorage.getItem('cid')}catch(e){}}
@@ -830,7 +984,7 @@ function enter(id){
   const u=new URL(location.href);if(u.searchParams.get('c')!==id){u.searchParams.set('c',id);history.replaceState(null,'',u)}
   products=[];orders=[];cfg={...CFG_DEF};trip={items:{}};trips=[];got={p:false,o:false,c:false};first=true;draft=null;reqs=[];pubs={};pubGot=false;
   $('#nav').hidden=false;$('#ttl').textContent=c.title||'代購訂單';$('#stat').textContent='載入中…';
-  if(view==='camp'||!view){const h=location.hash.slice(1);view=['buy','orders','req','new','pack','setup'].includes(h)?h:'orders'}
+  if(view==='camp'||view==='dash'||!view){const h=location.hash.slice(1);view=['buy','orders','req','new','pack','setup'].includes(h)?h:'orders'}
   const timer=setTimeout(()=>{if(got.o)return;if(!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}$('#stat').textContent='連線較慢，改用相容模式重新連線…';setTimeout(()=>location.reload(),800)}else $('#stat').textContent='資料庫還連不上，請確認網路，或截圖給 Ruby。'},8000);
   const err=errF(timer),g=++GEN,ok=()=>g===GEN;
   unsubs=[
@@ -862,7 +1016,7 @@ onAuthStateChanged(auth,user=>{
     db.collection('campaigns').onSnapshot(s=>{camps=s.docs.map(d=>({id:d.id,...d.data()}));
       if(!camps.length){if(!campGot){campGot=true;db.doc('campaigns/'+LEGACY).set({title:'202612 Snow with Miniteen 香港快閃',legacy:true,open:false,createdAt:1764900000000}).catch(fail)}return}
       if(CAMP){const c=camps.find(x=>x.id===CID);if(c)CAMP={...CAMP,...c}}
-      if(!CID&&view!=='camp')pickCamp();else if(view==='camp')showCamps();else syncPub()},gerr)];
+      if(!CID&&view!=='camp'&&view!=='dash')pickCamp();else if(view==='camp')showCamps();else syncPub()},gerr)];
 });
 }
 </script>
