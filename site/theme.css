@@ -56,3 +56,9 @@ input[type=checkbox]{accent-color:var(--sere)}
 ul:not(.lines)>li,.vrow,.brow,.trow{border-top-style:dotted!important;border-top-width:2px!important;border-top-color:var(--line)!important}
 ul:not(.lines)>li:first-child,.vrow:first-of-type{border-top:0!important}
 a{color:var(--rose)}
+
+/* 共用圖示（/icons.js） */
+.icn{width:1.15em;height:1.15em;vertical-align:-.22em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none;margin-right:.3em}
+.icn.big{width:1.4em;height:1.4em}
+.icn.rose{color:var(--rose)}
+#stat .icn{margin-right:.4em}

@@ -62,6 +62,7 @@ a.pri{display:inline-flex;align-items:center;justify-content:center;text-decorat
 <header><img class="ill" src="/deco.svg" alt=""><div><h1 id="t">代購下單</h1><p id="sub">選好商品送出，再私訊代碼給我們就完成囉 ♡</p></div></header>
 <main id="m"><div class="card big muted">讀取中…</div></main>
 <div class="bar" id="bar" hidden><div class="in"><div><b id="cnt">0 件</b><div class="muted" id="sum">NT$0</div></div><button class="pri" id="next">下一步</button></div></div>
+<script src="/icons.js"></script>
 <script src="/app/config.js"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -106,7 +107,7 @@ function head(){$('#sub').textContent='選好商品送出，再私訊代碼給�
 function vPick(){
   head();$('#bar').hidden=false;
   const lim=cat.limit||0;
-  M.innerHTML=(camps.length>1?`<p style="margin:0 0 8px"><button class="ghost" id="chg">← 換一個檔期</button></p>`:'')+flow(1)+`<div class="card notice"><b>📢 下單須知</b>${cat.notice?`<p>${esc(cat.notice)}</p>`:''}${dmBtn()}${myList()}</div>`+
+  M.innerHTML=(camps.length>1?`<p style="margin:0 0 8px"><button class="ghost" id="chg">← 換一個檔期</button></p>`:'')+flow(1)+`<div class="card notice"><b>${ic('speaker')}下單須知</b>${cat.notice?`<p>${esc(cat.notice)}</p>`:''}${dmBtn()}${myList()}</div>`+
     cat.products.map(p=>`<div class="card"><h2>${esc(p.name)} <span class="price">${nt(p.twd)}／個</span></h2>
       ${p.variants.map(v=>{const k=p.id+'|'+v,n=cart[k]||0,mx=maxOf(p,v),left=p.left?(p.left[v]||0):null;return `<div class="vrow${n?' on':''}${left===0?' soldout':''}"><b>${v==='_'?'數量':esc(v)}${left===null?'':left===0?' <span class="so">已售完</span>':` <span class="lt">剩 ${left}</span>`}</b><div class="step"><button data-d="-1" data-k="${esc(k)}" aria-label="${esc(name(p,v))} 減一"${n?'':' disabled'}>−</button><span>${n}</span><button data-d="1" data-k="${esc(k)}" aria-label="${esc(name(p,v))} 加一"${n>=mx?' disabled':''}>＋</button></div></div>`}).join('')}
       ${lim?`<p class="muted" style="margin:6px 0 0">每款最多 ${lim} 個</p>`:''}</div>`).join('');
@@ -152,7 +153,7 @@ function vStatus(id){
     if(r.status==='pending'){const dm=(cat&&cat.dm)||'';
       hd('還差一步！','請私訊這組代碼給我們');
       M.innerHTML=flow(3)+`<div class="card" style="text-align:center"><span class="chiplab">你的代碼</span><div class="code">#${esc(r.code)}</div>
-        <div class="alert">⚠️ <b>還沒完成喔！</b>要把這組代碼私訊給 <b>@${esc(dm)}</b>，我們對上代碼後才算下單成功 ♡</div>
+        <div class="alert">${ic('alert')}<b>還沒完成喔！</b>要把這組代碼私訊給 <b>@${esc(dm)}</b>，我們對上代碼後才算下單成功 ♡</div>
         <div class="btns"><button class="pri" id="cp" data-c="#${esc(r.code)}">複製代碼</button>${dm?`<a class="pri blue" href="${dmUrl(dm)}" target="_blank" rel="noopener">去私訊 ›</a>`:''}</div>
         <p class="muted">這個網頁可以加入書籤，確認後會自動更新。</p></div>
         <div class="card"><h2>@${esc(r.handle)} 的申請</h2>${items}</div>`+mineCard(id);
@@ -164,7 +165,7 @@ function vStatus(id){
     }
   },()=>fail('目前看不到這筆申請'));
 }
-function myList(cur){const ids=mine().filter(x=>x!==cur);return ids.length?`<div class="mine">🔎 你在這支手機送出過的申請：<br>${ids.map((x,i)=>`<a href="?r=${encodeURIComponent(x)}">第 ${ids.length-i} 筆 ›</a>`).join('')}</div>`:''}
+function myList(cur){const ids=mine().filter(x=>x!==cur);return ids.length?`<div class="mine">${ic('search')}你在這支手機送出過的申請：<br>${ids.map((x,i)=>`<a href="?r=${encodeURIComponent(x)}">第 ${ids.length-i} 筆 ›</a>`).join('')}</div>`:''}
 function mineCard(cur){const l=myList(cur),d=dmBtn();return l||d?`<div class="card">${d}${l}</div>`:''}
 function toast(m){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.append(t)}t.textContent=m;t.className='show';clearTimeout(toast.h);toast.h=setTimeout(()=>t.className='',2600)}
 function hd(t,p){$('#t').textContent=t;$('#sub').textContent=p}
