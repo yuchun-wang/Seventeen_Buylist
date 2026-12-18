@@ -71,7 +71,7 @@ else{
       ${d.st==='取消'?'<div class="cancel">這筆訂單已取消</div>':`<div class="steps">${STEPS.map(([x,on])=>`<div class="${on?'on':''}"><i></i>${x}</div>`).join('')}</div>`}
       ${multi?`<div style="margin-top:14px"><b>包裹</b>${PK.map(pkHtml).join('')}${wq>0?`<p class="muted" style="margin:8px 0 0">另外還有 ${wq} 件在等採購，買到後會再排進包裹。</p>`:''}</div>`:''}</div>
       <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b>商品</b><span class="muted">已買到 ${got} / ${all}</span></div>
-      <ul>${d.lines.map(l=>`<li><span>${esc(l.n)}${l.v?' '+esc(l.v):''}${multi&&Array.isArray(l.b)?l.b.map(j=>PK[j]?`<span class="bt">${esc(shortB(PK[j]))}</span>`:'').join(''):''}<span class="pr">${l.p?`${nt(l.p)} × ${l.q}${l.q>1?` = ${nt(l.p*l.q)}`:''}`:l.p===0?'價格待定':''}</span></span><span class="tag ${cls(l)}">${lab(l)}</span></li>`).join('')||'<li class="muted">還沒有商品</li>'}</ul></div>
+      <ul>${d.lines.map(l=>`<li><span>${esc(l.n)}${l.v?' '+esc(l.v):''}${d.st!=='取消'&&Array.isArray(l.b)?l.b.map(j=>PK[j]?`<span class="bt">${esc(shortB(PK[j]))}</span>`:'').join(''):''}<span class="pr">${l.p?`${nt(l.p)} × ${l.q}${l.q>1?` = ${nt(l.p*l.q)}`:''}`:l.p===0?'價格待定':''}</span></span><span class="tag ${cls(l)}">${lab(l)}</span></li>`).join('')||'<li class="muted">還沒有商品</li>'}</ul></div>
       <div class="card"><div class="amt"><span>${/^應收/.test(d.amt)?'應付金額':'預估金額'}</span><span>${esc(d.amt.replace(/^(應收|預估) /,''))}</span></div><p class="muted" style="margin:6px 0 0">${/^應收/.test(d.amt)?'只算已經買到的商品。':'目前照全部商品計算，最後只收買到的部分。'}</p></div>
       <p class="muted" style="text-align:center">更新時間 ${new Date(d.up||Date.now()).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</p>`;
   };
