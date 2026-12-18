@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-# 一次只部署一個；連續合併時，舊的還在排隊就取消，只部署最新的 main（避免舊版晚完成、蓋掉新版）
+# 一次只部署一個（排隊），而且每次都部署當下最新的 main，避免舊版晚完成、蓋掉新版
 concurrency:
   group: deploy-live
   cancel-in-progress: false
