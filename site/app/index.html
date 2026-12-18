@@ -39,6 +39,7 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 <style>
 /* 儀表板（顏色寫死，不吃 theme 的淡色 --band） */
 body.wide .wrap{max-width:1180px}
+#dopen{display:inline-flex;align-items:center;gap:8px;padding:0 18px}#dopen .dico{width:22px;height:22px;fill:currentColor;flex:none}#dopen .dico rect:nth-child(2){fill:var(--rose)}
 .dk{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:18px 0}
 .dk div{background:var(--card);border:2px solid var(--pen);border-radius:16px;padding:14px 18px;box-shadow:3px 3px 0 var(--line)}
 .dks{margin:0;display:flex;flex-wrap:wrap;flex:1 1 320px}.dks div{flex:1 1 100px;padding:10px 12px}.dks b{font-size:clamp(15px,4.2vw,20px);white-space:nowrap}
@@ -976,7 +977,7 @@ function showCamps(){
   const row=c=>{const sub=[c.frozen?'🔒 已凍結':c.open?'🛒 開放網站下單中':'沒有開放網站下單',c.partner||'',c.id===CID?'目前這一檔':''].filter(Boolean).join(' ・ ');
     const go=!c.imported||c.ordersIn;
     return `<article class="slip"><div class="top"><div><b class="cust">${esc(c.title||'（沒有名稱）')}</b><div class="muted">${esc(sub)}</div></div>${go?`<button${c.frozen?'':' class="pri"'} data-camp="${esc(c.id)}" style="white-space:nowrap">進入</button>`:''}</div></article>`};
-  V.innerHTML=`<div class="row" style="margin-top:14px"><button class="pri" id="dopen">📊 儀表板</button></div><h2>未凍結</h2><p class="lede">還在進行的檔期。每一檔的商品、訂單、採購紀錄和設定都分開存，客人的追蹤連結不受影響。</p>
+  V.innerHTML=`<div class="row" style="margin-top:14px"><button class="pri" id="dopen"><svg class="dico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4.5" height="8" rx="2.2"/><rect x="9.75" y="5" width="4.5" height="15" rx="2.2"/><rect x="16.5" y="9" width="4.5" height="11" rx="2.2"/></svg>儀表板</button></div><h2>未凍結</h2><p class="lede">還在進行的檔期。每一檔的商品、訂單、採購紀錄和設定都分開存，客人的追蹤連結不受影響。</p>
     ${LIVE.map(row).join('')||'<p class="empty">沒有進行中的檔期</p>'}
     <h2>開新檔期</h2><div class="set form"><label for="cnew">檔期名稱</label><input id="cnew" placeholder="例如 202703 ○○○ 香港快閃"><p class="muted" style="margin:6px 0">新檔期從空白開始，商品要到「設定」自己新增。匯率、私訊帳號、匯款資訊、追蹤訊息範本會沿用目前這一檔的設定。</p><div class="row" style="margin-bottom:0"><button class="pri" id="campnew">建立並進入</button></div></div>
     ${FROZEN.length?`<h2>已凍結</h2><p class="muted">已經結束的檔期，點進去只能看、不能改，也不會在背景寫入資料庫。要修改請進去「設定」解除凍結。</p>${FROZEN.map(row).join('')}`:''}<div style="height:30px"></div>`;
