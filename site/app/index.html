@@ -648,7 +648,6 @@ document.addEventListener('click',async e=>{
   if(ds.done){const p=prod(ds.done);try{await db.doc('products/'+p.id).update({done:!p.done})}catch(er){fail(er)}return}
   if(ds.camp)return enter(ds.camp);
   if(b.id==='campnew')return newCamp(b);
-  if(b.id==='dimport')return legacyImport(b);
   if(ds.f){fst=ds.f;return oList()}
   if(ds.rok)return reqAct('o',ds.rok,b);if(ds.rmerge)return reqAct('m',ds.rmerge,b);if(ds.rno)return reqAct('n',ds.rno,b);
   if(ds.fb!=null){fbuy=fbuy===ds.fb?'':ds.fb;return oList()}
@@ -792,29 +791,19 @@ async function unfreezeCamp(b){
   ALLOWW=true;try{await db.doc('campaigns/'+CID).set({frozen:false},true);CAMP.frozen=false;toast('已解除凍結');render();onData()}catch(e){fail(e);b.disabled=false}finally{ALLOWW=false}
 }
 // 匯入 Notion 舊團：只寫 campaigns/{id}，用固定 id，重按會覆蓋同一份資料
-async function legacyImport(b){
-  if(!impArm){impArm=true;b.textContent='確定匯入？';return}
-  impArm=false;b.disabled=true;b.textContent='匯入中…';ALLOWW=true;
-  try{const get=async f=>(await fetch('/app/'+f,{cache:'no-store'})).json();
-    const f=$('#oldfile')&&$('#oldfile').files[0];let O={};
-    if(f){try{O=JSON.parse(await f.text()).camps||{}}catch(er){throw new Error('訂單檔讀不出來，請確認選的是「舊團訂單-匯入用.json」')}}
-    const d=await get('legacy-import.json');let k=0,n=0;
-    // 一團一批寫入（最大的 Ice Cream 約 90 筆，Firestore 一批上限 500）
-    for(const c of d.campaigns){const L=O[c.id],base='campaigns/'+c.id;
-      const ops=[['merge',base,{title:c.title,open:false,imported:true,frozen:true,frozenAt:Date.now(),ordersIn:!!L,createdAt:Date.parse(c.month+'-01T00:00:00+08:00'),month:c.month,partner:c.partner,status:c.status,rates:c.rates,summary:c.summary,expenses:c.expenses,selfUse:c.selfUse||null}]];
-      if(L){ops.push(['set',base+'/config/main',L.config]);for(const[id,p]of Object.entries(L.products))ops.push(['set',base+'/products/'+id,p]);for(const[id,o]of Object.entries(L.orders))ops.push(['set',base+'/orders/'+id,o])}
-      await db.ops(ops);n+=ops.length;b.textContent=`匯入中… ${++k}/${d.campaigns.length}`}
-    toast(f?`已匯入 ${k} 團（${n} 筆資料）`:`已匯入 ${k} 團的總數；沒有選訂單檔，所以沒有匯入訂單`);if(f)$('#oldfile').value=''}catch(e){fail(e);b.disabled=false;b.textContent='匯入舊團'}finally{ALLOWW=false}
-}
 function showCamps(){
   view='camp';$('#nav').hidden=true;$('#ttl').textContent='選擇檔期';$('#stat').textContent='';
-  const L=[...camps].filter(c=>!c.imported).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));const nImp=camps.filter(c=>c.imported).length;
-  const OLD=camps.filter(c=>c.imported).sort((a,b)=>(b.month||'').localeCompare(a.month||''));
-  V.innerHTML=`<h2>檔期</h2><p class="lede">每一檔的商品、訂單、採購紀錄和設定都分開存。客人的追蹤連結不受影響。</p>
-    ${L.map(c=>`<article class="slip"><div class="top"><div><b class="cust">${esc(c.title||'（沒有名稱）')}</b><div class="muted">${c.frozen?'🔒 已結束凍結':c.open?'🛒 開放網站下單中':'沒有開放網站下單'}${c.id===CID?' ・ 目前這一檔':''}</div></div><button class="pri" data-camp="${esc(c.id)}" style="white-space:nowrap">進入</button></div></article>`).join('')||'<p class="empty">還沒有檔期</p>'}
+  // 依月份排（新的在上）；沒有 month 的用建立時間
+  const mk=c=>{const t=/^(\d{4})(\d{2})/.exec(c.title||'');return c.month||(t?t[1]+'-'+t[2]:'')||(c.createdAt?new Date(c.createdAt).toISOString().slice(0,7):'')};
+  const srt=L=>[...L].sort((a,b)=>mk(b).localeCompare(mk(a))||(b.createdAt||0)-(a.createdAt||0));
+  const LIVE=srt(camps.filter(c=>!c.frozen)),FROZEN=srt(camps.filter(c=>c.frozen));
+  const row=c=>{const sub=[c.frozen?'🔒 已凍結':c.open?'🛒 開放網站下單中':'沒有開放網站下單',c.partner||'',c.id===CID?'目前這一檔':''].filter(Boolean).join(' ・ ');
+    const go=!c.imported||c.ordersIn;
+    return `<article class="slip"><div class="top"><div><b class="cust">${esc(c.title||'（沒有名稱）')}</b><div class="muted">${esc(sub)}</div></div>${go?`<button${c.frozen?'':' class="pri"'} data-camp="${esc(c.id)}" style="white-space:nowrap">進入</button>`:''}</div></article>`};
+  V.innerHTML=`<h2>未凍結</h2><p class="lede">還在進行的檔期。每一檔的商品、訂單、採購紀錄和設定都分開存，客人的追蹤連結不受影響。</p>
+    ${LIVE.map(row).join('')||'<p class="empty">沒有進行中的檔期</p>'}
     <h2>開新檔期</h2><div class="set form"><label for="cnew">檔期名稱</label><input id="cnew" placeholder="例如 202703 ○○○ 香港快閃"><p class="muted" style="margin:6px 0">新檔期從空白開始，商品要到「設定」自己新增。匯率、私訊帳號、匯款資訊、追蹤訊息範本會沿用目前這一檔的設定。</p><div class="row" style="margin-bottom:0"><button class="pri" id="campnew">建立並進入</button></div></div>
-    ${OLD.length?`<h2>舊團</h2><p class="muted">從 Notion 匯入的舊團，點進去可以看每一張單。舊團都是凍結的，只能看、不能改。</p>${OLD.map(c=>`<div class="slip"><div class="top"><div><b class="cust">${esc(c.title||'')}</b><div class="muted">🔒 舊團・${esc(c.partner||'')}${c.ordersIn?'':'・還沒匯入訂單'}</div></div>${c.ordersIn?`<button data-camp="${esc(c.id)}">進入</button>`:''}</div></div>`).join('')}`:''}
-    <h2>匯入 Notion 舊團</h2><div class="set"><p class="muted">把 Notion「代購生意」裡 14 個已核對過的舊團（202508～202606）存進資料庫，包含每一張單。匯入後會出現在上面的「舊團」，點進去就能看每一張單，不影響現在的檔期。${nImp?`目前已匯入 ${nImp} 團${camps.some(c=>c.imported&&!c.ordersIn)?'，但還沒有訂單：按一次「匯入舊團」把訂單補進來':''}；再按一次會用同一份資料覆蓋。`:''}</p><label for="oldfile">訂單檔（Claude 傳給你的「舊團訂單-匯入用.json」）</label><input type="file" id="oldfile" accept=".json,application/json" style="margin-bottom:10px"><p class="muted" style="margin:0 0 8px">訂單檔裡有客人的帳號，所以沒有放在網站上，要從你的手機或電腦選。</p><div class="row" style="margin-bottom:0"><button class="pri" id="dimport">${nImp?'重新匯入舊團':'匯入舊團'}</button></div></div><div style="height:30px"></div>`;
+    ${FROZEN.length?`<h2>已凍結</h2><p class="muted">已經結束的檔期，點進去只能看、不能改，也不會在背景寫入資料庫。要修改請進去「設定」解除凍結。</p>${FROZEN.map(row).join('')}`:''}<div style="height:30px"></div>`;
 }
 function pickCamp(){
   let want=new URLSearchParams(location.search).get('c');if(!want){try{want=localStorage.getItem('cid')}catch(e){}}
