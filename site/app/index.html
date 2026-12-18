@@ -37,39 +37,42 @@ nav .n{font-size:12px;background:var(--rose);color:#fff;border-radius:99px;paddi
 #stat:empty{display:none}
 </style>
 <style>
-/* 儀表板 */
-.dk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
-.dk div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
-.dks{margin:0;display:flex;flex-wrap:wrap;flex:1 1 300px}.dks div{flex:1 1 96px;padding:8px 10px}.dks b{font-size:clamp(15px,4.2vw,19px);white-space:nowrap}
-.dk .hl{background:var(--rosebg);border-color:transparent}
-.dk small{display:block;font-size:12px;color:var(--mute)}.dk b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
-.dcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:14px 0}
-.dcard h3{margin:0 0 2px;font-size:18px}.dcard>.muted{margin:0 0 10px}
-.dtw{overflow-x:auto;margin:0 -16px;padding:0 16px}
-.dt{border-collapse:collapse;width:100%;min-width:720px;font-size:14px;font-variant-numeric:tabular-nums}
-.dt th{font-size:12px;color:var(--mute);font-weight:500;text-align:right;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
-.dt td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+/* 儀表板（顏色寫死，不吃 theme 的淡色 --band） */
+body.wide .wrap{max-width:1180px}
+.dk{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:18px 0}
+.dk div{background:var(--card);border:2px solid var(--pen);border-radius:16px;padding:14px 18px;box-shadow:3px 3px 0 var(--line)}
+.dks{margin:0;display:flex;flex-wrap:wrap;flex:1 1 320px}.dks div{flex:1 1 100px;padding:10px 12px}.dks b{font-size:clamp(15px,4.2vw,20px);white-space:nowrap}
+.dk .hl{background:var(--rosebg)}
+.dk small{display:block;font-size:12px;color:var(--mute)}.dk b{display:block;font-size:26px;line-height:1.25;font-variant-numeric:tabular-nums}
+.dcard{background:var(--card);border:2px solid var(--pen);border-radius:18px;padding:20px 22px;margin:22px 0;box-shadow:4px 4px 0 var(--line)}
+.dcard h3{margin:0 0 4px;font-size:19px}.dcard>.muted{margin:0 0 16px}
+.dtw{overflow-x:auto;margin:0 -22px;padding:0 22px}
+.dt{border-collapse:collapse;width:100%;min-width:820px;font-size:14px;font-variant-numeric:tabular-nums}
+.dt th{font-size:12px;color:var(--mute);font-weight:500;text-align:right;padding:8px 12px;border-bottom:2px solid var(--pen);white-space:nowrap}
+.dt td{text-align:right;padding:13px 12px;border-bottom:1px solid #B9C2DA;white-space:nowrap}
 .dt th:first-child,.dt td:first-child,.dt th:nth-child(2),.dt td:nth-child(2),.dt th:nth-child(3),.dt td:nth-child(3){text-align:left}
-.dt td:first-child{white-space:normal;min-width:170px}
-.dt tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--ink)}
+.dt td:first-child{white-space:normal;min-width:210px;line-height:1.45}
+.dt tbody tr:nth-child(even) td{background:#F5F7FD}
+.dt tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--pen);padding-top:14px}
 .dt .neg{color:var(--rose)}.dt a{color:inherit;font-weight:500}
-.dst{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--mute)}
-.dbr{display:grid;grid-template-columns:28px minmax(0,1fr) 40px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
-.dbr.w{grid-template-columns:minmax(0,1fr) auto}
-.dbar{display:block;height:12px;background:var(--line);border-radius:6px;overflow:hidden}.dbar i{display:block;height:100%;background:var(--band);border-radius:6px}
-.dbar.r i{background:var(--rose)}.dbr.w .dbar{grid-column:1/-1;height:10px}
-.dbr em{font-style:normal;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
-.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 14px}
-.dsk{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 18px}
-.dsk h4{margin:10px 0 2px;font-size:15px;display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--ink);padding-bottom:4px}
+.dst{font-size:12px;border:1.5px solid var(--pen);border-radius:99px;padding:2px 9px;color:var(--ink);white-space:nowrap}
+.dst.fz{border-color:#B9C2DA;color:var(--mute)}.dst.sell{background:var(--rosebg);border-color:var(--rose);color:var(--rose)}
+.dbr{display:grid;grid-template-columns:30px minmax(0,1fr) 44px;gap:12px;align-items:center;font-size:15px;margin:11px 0}
+.dbr.w{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:14px 0}
+.dbar{display:block;height:14px;background:#EEF1F9;border:1px solid #D6DDEE;border-radius:8px;overflow:hidden}.dbar i{display:block;height:100%;background:#5E6AA8;border-radius:7px}
+.dbar.r i{background:var(--rose)}.dbr.w .dbar{grid-column:1/-1;height:12px}
+.dbr em{font-style:normal;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 22px}
+.dsk{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:8px 26px;margin-top:16px}
+.dsk h4{margin:12px 0 4px;font-size:15px;display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--pen);padding-bottom:6px}
 .dsk h4 span{font-weight:400;font-size:12px;color:var(--mute)}
-.dsk label{display:flex;gap:10px;align-items:center;min-height:48px;padding:6px 2px;border-bottom:1px solid var(--line);cursor:pointer}
-.dsk input{width:20px;min-height:20px;flex:none;margin:0;accent-color:var(--band)}
-.dsk .nm{flex:1;display:flex;flex-direction:column;font-size:14px;line-height:1.35}.dsk .nm small{font-size:12px;color:var(--mute)}
-.dsk .pr{font-size:14px;font-variant-numeric:tabular-nums}
+.dsk label{display:flex;gap:12px;align-items:center;min-height:56px;padding:8px 4px;border-bottom:1px solid #B9C2DA;cursor:pointer}
+.dsk input{width:22px;min-height:22px;flex:none;margin:0;accent-color:#5E6AA8}
+.dsk .nm{flex:1;display:flex;flex-direction:column;font-size:15px;line-height:1.4}.dsk .nm small{font-size:12px;color:var(--mute)}
+.dsk .pr{font-size:15px;font-variant-numeric:tabular-nums}
 .dsk label.sold .nm>span,.dsk label.sold .pr{text-decoration:line-through;color:var(--mute)}
-.dsk label.sold{background:var(--bg)}
-.dtip{background:var(--warnbg);color:var(--ink);border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
+.dsk label.sold{background:#F5F7FD}
+.dtip{background:var(--warnbg);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:13px;margin-top:14px}
 </style>
 <header><img class="ill" src="/deco.svg" alt="">
 <div class="wrap"><h1 id="ttl">代購訂單</h1><p>進貨看「採購」，接單看「訂單」，兩個人同時開也會即時同步<span id="who"></span></p></div></header>
@@ -898,7 +901,7 @@ function campRow(c){
   return{c,k,rev,cost,exp,profit:rev-cost-exp};
 }
 function vDash(){
-  view='dash';$('#nav').hidden=true;$('#ttl').textContent='儀表板';
+  view='dash';document.body.classList.add('wide');$('#nav').hidden=true;$('#ttl').textContent='儀表板';
   if(!DS.metaGot&&!DS.busy){V.innerHTML='<p class="empty">讀取各檔期的資料中…</p>';loadDash().then(()=>{if(view==='dash')vDash()});return}
   if(DS.busy){V.innerHTML='<p class="empty">讀取各檔期的資料中…</p>';return}
   const F=DS.f,AL=aliasMap(),cu=x=>AL[x]||x;
@@ -923,15 +926,16 @@ function vDash(){
   const EX={};for(const r of R)for(const e of (r.c.expenses||(DS.c[r.c.id]&&DS.c[r.c.id].cfg.expenses)||[])){const t=e.type||'其他';EX[t]=(EX[t]||0)+(Number(e.twd)||0)}
   const exL=Object.entries(EX).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
   const chip=(k,v,t)=>`<button class="chip${F[k]===v?' on':''}" data-df="${k}:${esc(v)}">${esc(t)}</button>`;
-  const stBadge=c=>`<span class="dst">${esc(c.frozen?'已凍結':(c.status||'進行中'))}</span>`;
-  const rows=R.map(r=>`<tr><td><a href="#" data-camp="${esc(r.c.id)}">${esc(r.c.title)}</a>${r.c.frozen?'':' <span class="muted">（即時）</span>'}</td><td>${esc(ptOf(r.c))}</td><td>${stBadge(r.c)}</td><td>${n0(r.rev)}</td><td>${n0(r.cost)}</td><td>${n0(r.exp)}</td><td class="${r.profit<0?'neg':''}"><b>${n0(r.profit)}</b></td><td class="${r.profit<0?'neg':''}">${pct(r.profit,r.rev)}</td><td>${r.k?r.k.can+'/'+r.k.tot:'—'}</td><td>${repIn(r)}</td></tr>`).join('');
+  const STL={Open:'開團中',Buying:'採購中',Arrived:'到貨待出',Selling:'現貨銷售中',Closed:'結算完'};
+  const stBadge=c=>c.frozen?'<span class="dst fz">已凍結</span>':`<span class="dst${c.status==='Selling'?' sell':''}">${esc(STL[c.status]||'進行中')}</span>`;
+  const rows=R.map(r=>`<tr><td><a href="#" data-camp="${esc(r.c.id)}">${esc(r.c.title)}</a></td><td>${esc(ptOf(r.c))}</td><td>${stBadge(r.c)}</td><td>${n0(r.rev)}</td><td>${n0(r.cost)}</td><td>${n0(r.exp)}</td><td class="${r.profit<0?'neg':''}"><b>${n0(r.profit)}</b></td><td class="${r.profit<0?'neg':''}">${pct(r.profit,r.rev)}</td><td>${r.k?r.k.can+'/'+r.k.tot:'—'}</td><td>${repIn(r)}</td></tr>`).join('');
   V.innerHTML=`<div class="row" style="margin-top:14px;justify-content:space-between;align-items:center"><button id="dback">← 回到檔期</button><button id="dref">重新整理數字</button></div>
   ${DS.err?`<div class="dtip">${esc(DS.err)}</div>`:''}
   <div class="chips" style="margin-top:6px"><span class="muted" style="align-self:center">合夥人</span>${chip('pt','all','全部')}${pts.map(p=>chip('pt',p,p)).join('')}</div>
   <div class="chips" style="margin-top:6px"><span class="muted" style="align-self:center">期間</span>${chip('yr','all','全部')}${yrs.map(y=>chip('yr',y,y)).join('')}<span class="muted" style="align-self:center;margin-left:8px">狀態</span>${chip('st','all','全部')}${chip('st','live','未凍結')}${chip('st','fz','已凍結')}</div>
   <div class="dk"><div><small>營收</small><b>${n0(rev)}</b><small>NT$・含加收運費</small></div><div><small>成本</small><b>${n0(cost)}</b><small>NT$</small></div><div><small>雜支</small><b>${n0(exp)}</b><small>機票、運費、包材</small></div><div class="hl"><small>利潤</small><b>${n0(pf)}</b><small>利潤率 ${pct(pf,rev)}</small></div><div class="hl"><small>每人一半</small><b>${n0(pf/2)}</b><small>利潤 ÷ 2</small></div><div><small>團數</small><b>${R.length}</b><small>${nLive?`其中 ${nLive} 團未凍結`:'全部已凍結'}</small></div></div>
   ${nLive?`<p class="muted" style="margin:-4px 0 0">未凍結的團照網站訂單即時算：營收只算已經分給客人的，成本包含庫存（錢已經花了）；庫存賣掉、建單之後營收才會加上。</p>`:''}
-  <section class="dcard"><h3>各團比較</h3><p class="muted">新的在上面，點團名可以進去看每一張單。手機可以左右滑。</p><div class="dtw"><table class="dt"><thead><tr><th>團</th><th>合夥人</th><th>狀態</th><th>營收</th><th>成本</th><th>雜支</th><th>利潤</th><th>利潤率</th><th>取消</th><th>回頭客</th></tr></thead><tbody>${rows||'<tr><td colspan="10">沒有符合的團</td></tr>'}</tbody>
+  <section class="dcard"><h3>各團比較</h3><p class="muted">新的在上面，點團名可以進去看每一張單。手機可以左右滑。未凍結的團是照網站訂單即時算的。</p><div class="dtw"><table class="dt"><thead><tr><th>團</th><th>合夥人</th><th>狀態</th><th>營收</th><th>成本</th><th>雜支</th><th>利潤</th><th>利潤率</th><th>取消</th><th>回頭客</th></tr></thead><tbody>${rows||'<tr><td colspan="10">沒有符合的團</td></tr>'}</tbody>
   <tfoot><tr><td>合計（${R.length} 團）</td><td></td><td></td><td>${n0(rev)}</td><td>${n0(cost)}</td><td>${n0(exp)}</td><td>${n0(pf)}</td><td>${pct(pf,rev)}</td><td>${R.reduce((a,r)=>a+(r.k?r.k.can:0),0)}/${R.reduce((a,r)=>a+(r.k?r.k.tot:0),0)}</td><td>${rep.length} 人</td></tr></tfoot></table></div></section>
   ${dStock()}
   <div class="dgrid"><section class="dcard"><h3>成員排行</h3><p class="muted">賣出件數（有標成員的商品），照團體順序</p>${MEM.map(m=>`<div class="dbr"><b>${m}</b><span class="dbar"><i style="width:${Math.round((M[m]||0)/mMax*100)}%"></i></span><em>${M[m]||0}</em></div>`).join('')}<p class="muted" style="margin:10px 0 0">共 ${mTot} 件</p></section>
@@ -964,7 +968,7 @@ async function dTick(el){
 }
 function openDash(){flushPub();view='dash';vDash()}
 function showCamps(){
-  view='camp';$('#nav').hidden=true;$('#ttl').textContent='選擇檔期';$('#stat').textContent='';
+  view='camp';document.body.classList.remove('wide');$('#nav').hidden=true;$('#ttl').textContent='選擇檔期';$('#stat').textContent='';
   // 依月份排（新的在上）；沒有 month 的用建立時間
   const mk=c=>{const t=/^(\d{4})(\d{2})/.exec(c.title||'');return c.month||(t?t[1]+'-'+t[2]:'')||(c.createdAt?new Date(c.createdAt).toISOString().slice(0,7):'')};
   const srt=L=>[...L].sort((a,b)=>mk(b).localeCompare(mk(a))||(b.createdAt||0)-(a.createdAt||0));
@@ -987,7 +991,7 @@ function pickCamp(){
 function enter(id){
   const c=camps.find(x=>x.id===id);if(!c)return showCamps();
   flushPub();unsubs.forEach(u=>u());unsubs=[];
-  CID=id;CAMP={...c};CP=c.legacy?'':'campaigns/'+id+'/';try{localStorage.setItem('cid',id)}catch(e){}
+  document.body.classList.remove('wide');CID=id;CAMP={...c};CP=c.legacy?'':'campaigns/'+id+'/';try{localStorage.setItem('cid',id)}catch(e){}
   const u=new URL(location.href);if(u.searchParams.get('c')!==id){u.searchParams.set('c',id);history.replaceState(null,'',u)}
   products=[];orders=[];cfg={...CFG_DEF};trip={items:{}};trips=[];got={p:false,o:false,c:false,t:false};first=true;draft=null;reqs=[];pubs={};pubGot=false;
   $('#nav').hidden=false;$('#ttl').textContent=c.title||'代購訂單';$('#stat').textContent='載入中…';
