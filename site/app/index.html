@@ -737,9 +737,16 @@ async function verFresh(){if(APP_VER==='__VER__'||Date.now()-verAt<60000)return 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')verAt=0});
 const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>k!=='up'&&k!=='bv').map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v??null);
 const rid=()=>{const a=crypto.getRandomValues(new Uint8Array(18));return [...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
-function pubPayload(o,A){const I=info(o,A);
-  return{v:2,cid:CID,c:o.customer||'',st:o.status||'',oid:o.id,
-    lines:I.lines.filter(l=>l.r.s!=='x').map(l=>({n:(prod(l.it.p)||{}).name||'?',v:vname(l.it.v)||'',q:l.r.n,g:Math.min(l.r.g,l.r.n),s:l.r.s,p:l.pr||0})),
+// 給追蹤頁的包裹清單：m＝s 賣貨便／f 面交，a＝到貨批次，st＝0 等貨・1 已包好・2 已出貨
+function pubPkgs(o,A,BA){if(o.status==='取消')return{pk:[],at:{}};
+  const X=orderPkgs(o,A,BA),ks=Object.keys(X.pk).sort(pkSort),at={};
+  const pk=ks.map((k,j)=>{const sl=k.startsWith('賣貨便｜'),a=sl?k.slice(4):'';
+    X.pk[k].forEach(l=>{const i=(o.items||[]).indexOf(l.it);if(i>=0)(at[i]??=[]).includes(j)||at[i].push(j)});
+    return{k:sl?'賣貨便・'+a+'後寄':k,m:sl?'s':'f',a,n:X.pk[k].reduce((x,l)=>x+l.n,0),st:(o.pdone||{})[k]||o.status==='已出貨'?2:(o.ppk||{})[k]?1:0}});
+  return{pk,at}}
+function pubPayload(o,A,BA){const I=info(o,A),P=pubPkgs(o,A,BA||batchAlloc(A));
+  return{v:2,cid:CID,c:o.customer||'',st:o.status||'',oid:o.id,pk:P.pk,
+    lines:I.lines.map((l,i)=>[l,i]).filter(([l])=>l.r.s!=='x').map(([l,i])=>({n:(prod(l.it.p)||{}).name||'?',v:vname(l.it.v)||'',q:l.r.n,g:Math.min(l.r.g,l.r.n),s:l.r.s,p:l.pr||0,...(P.at[i]?{b:P.at[i]}:{})})),
     amt:I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due)}}
 function syncPub(){clearTimeout(pubTimer);pubTimer=setTimeout(doSync,2500)}
 function flushPub(){if(pubTimer){clearTimeout(pubTimer);pubTimer=null;doSync()}}
@@ -747,10 +754,10 @@ function pendQ(pid,v){let n=0;for(const r of reqs)if(r.status==='pending')for(co
 async function doSync(){pubTimer=null;{
   if(FZ())return;
   if(!(await verFresh()))return;
-  if(tripped||!db||!CAMP||!pubGot||!got.p||!got.o||!got.c)return;const A=alloc(),ops=[],live=new Set();
+  if(tripped||!db||!CAMP||!pubGot||!got.p||!got.o||!got.c||!got.t)return;const A=alloc(),BA=batchAlloc(A),ops=[],live=new Set();
   const byOid={};for(const t in pubs)if(pubs[t]&&pubs[t].oid)byOid[pubs[t].oid]=t;const oids=new Set(orders.map(o=>o.id));
   for(const o of orders){if(o.personal)continue;let t=o.pub;if(!t){t=byOid[o.id]||rid();ops.push(['update','orders/'+o.id,{pub:t}])}live.add(t);
-    const d=pubPayload(o,A),old=pubs[t];if(!old||stab(old)!==stab(d))ops.push(['set','public/'+t,{...d,up:Date.now()}])}
+    const d=pubPayload(o,A,BA),old=pubs[t];if(!old||stab(old)!==stab(d))ops.push(['set','public/'+t,{...d,up:Date.now()}])}
   const cat={v:2,kind:'catalog',cid:CID,open:!!cfg.orderOpen,title:cfg.title||'',notice:cfg.orderNotice||'',dm:cfg.dmHandle||'',limit:Number(cfg.orderLimit)||0,
     products:sortedP().filter(p=>p.web&&!p.off&&(!p.done||p.stock)&&p.twd>0).map(p=>{const all=(p.variants||[]).length?p.variants:['_'],w=(p.webVariants||[]).filter(v=>all.includes(v));const vs=w.length?w:all;return{id:p.id,name:p.name,twd:p.twd,variants:vs,...(p.stock?{left:Object.fromEntries(vs.map(v=>[v,Math.max(0,(A.left[p.id+'|'+v]||0)-pendQ(p.id,v))]))}:{})}})};
   const site={v:2,kind:'site',cid:CID,t:cfg.title||'',nt:cfg.notice||''};
@@ -828,7 +835,7 @@ function enter(id){
   flushPub();unsubs.forEach(u=>u());unsubs=[];
   CID=id;CAMP={...c};CP=c.legacy?'':'campaigns/'+id+'/';try{localStorage.setItem('cid',id)}catch(e){}
   const u=new URL(location.href);if(u.searchParams.get('c')!==id){u.searchParams.set('c',id);history.replaceState(null,'',u)}
-  products=[];orders=[];cfg={...CFG_DEF};trip={items:{}};trips=[];got={p:false,o:false,c:false};first=true;draft=null;reqs=[];pubs={};pubGot=false;
+  products=[];orders=[];cfg={...CFG_DEF};trip={items:{}};trips=[];got={p:false,o:false,c:false,t:false};first=true;draft=null;reqs=[];pubs={};pubGot=false;
   $('#nav').hidden=false;$('#ttl').textContent=c.title||'代購訂單';$('#stat').textContent='載入中…';
   if(view==='camp'||!view){const h=location.hash.slice(1);view=['buy','orders','req','new','pack','setup'].includes(h)?h:'orders'}
   const timer=setTimeout(()=>{if(got.o)return;if(!LP){try{localStorage.setItem('fs_lp','1')}catch(e){}$('#stat').textContent='連線較慢，改用相容模式重新連線…';setTimeout(()=>location.reload(),800)}else $('#stat').textContent='資料庫還連不上，請確認網路，或截圖給 Ruby。'},8000);
@@ -841,7 +848,7 @@ function enter(id){
       if(!trip.staged&&Object.values(trip.items).some(n=>n>0)&&!legacyDone&&!FZ()){legacyDone=true;const items=Object.fromEntries(Object.entries(trip.items).filter(([,n])=>n>0));
         db.ops([['set','trips/'+db.collection('trips').doc().id,{at:Date.now(),by:authUser.email,items,note:'舊版已入帳'}],['set','config/trip',{items:{},staged:true,startedAt:Date.now()}]]).catch(fail);trip={items:{},staged:true}}
       onData()},err),
-    db.collection('trips').onSnapshot(s=>{if(!ok())return;trips=s.docs.map(d=>({id:d.id,...d.data()}));onData()},err),
+    db.collection('trips').onSnapshot(s=>{if(!ok())return;trips=s.docs.map(d=>({id:d.id,...d.data()}));got.t=true;onData()},err),
     db.where('public','cid','in',[CID,'*']).onSnapshot(s=>{if(!ok())return;pubs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));pubGot=true;syncPub()},e=>console.warn('public',e)),
     db.where('requests','c','==',CID).onSnapshot(s=>{if(!ok())return;reqs=s.docs.map(d=>({id:d.id,...d.data()}));onData()},e=>console.warn('requests',e))];
 }

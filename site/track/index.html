@@ -24,6 +24,10 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 .tag{border:2px solid currentColor;transform:rotate(-3deg);font-weight:700}
 .tag.got{background:var(--okbg);color:var(--ok)}.tag.fail{background:var(--rosebg);color:var(--rose)}
 .amt span:last-child{color:var(--title)}
+.pk{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}.pk .steps{margin:8px 0 0}.pk .steps i{height:7px}
+.pkh{display:flex;justify-content:space-between;align-items:center;gap:8px}.pkn{font-size:13px;color:var(--mute)}
+.bt{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.tag.rd{background:light-dark(#e6f1fb,#1b2c4a);color:light-dark(#0c447c,#9cc4ef)}
 </style>
 <link rel="stylesheet" href="/theme.css"></head><body>
 <header><img class="ill" src="/deco.svg" alt=""><div><h1 id="t">訂單進度</h1><p>這頁只能看、不能修改，會自動更新 ♡</p></div></header>
@@ -48,15 +52,26 @@ else{
     const bdone=lv.length>0&&lv.every(l=>l.g>=l.q||l.s==='fail'||l.s==='part');
     const conf=['已確認','已付款','已出貨'].includes(d.st),paid=['已付款','已出貨'].includes(d.st),ship=d.st==='已出貨';
     const STEPS=[['已確認',conf],[paid||bdone?'採購完成':conf&&bg?`採購中 ${bg}/${bq}`:'採購完成',paid||bdone],['賣貨便已下單',paid],['已出貨',ship]];
-    const stl=d.st==='已付款'?'賣貨便已下單':d.st==='已確認'?(bdone?'採購完成':bg?'採購中':'已確認'):(d.st==='待報價'||d.st==='已報價')?'確認中':d.st;
+    let stl=d.st==='已付款'?'賣貨便已下單':d.st==='已確認'?(bdone?'採購完成':bg?'採購中':'已確認'):(d.st==='待報價'||d.st==='已報價')?'確認中':d.st;
+    // 分開取貨（多個包裹，或有面交）：總進度看出了幾包，每包另外一條小進度
+    const PK=Array.isArray(d.pk)?d.pk:[],multi=d.st!=='取消'&&(PK.length>1||PK.some(p=>p.m==='f'));
+    const pDone=PK.filter(p=>p.st>=2).length,allDone=ship||(PK.length>0&&pDone===PK.length&&bdone);
+    if(multi){STEPS.splice(2,2,[allDone?`出貨 ${PK.length}/${PK.length} 包`:`出貨 ${pDone}/${PK.length} 包`,pDone>0],['全部完成',allDone]);
+      if(allDone)stl='全部完成';else if(pDone)stl=`部分出貨（${pDone}/${PK.length} 包）`;else if(d.st==='已付款')stl=bdone?'採購完成':'採購中'}
+    const shortB=p=>p.m==='s'?(p.a||'到貨時間未標').replace(/到$/,'')+'・賣貨便':p.k;
+    const pkTag=p=>p.st>=2?`<span class="tag got">${p.m==='f'?'已面交':'已出貨'}</span>`:p.st===1?`<span class="tag rd">${p.m==='f'?'已準備好':'已包好'}</span>`:`<span class="tag">等貨到</span>`;
+    const pkHtml=p=>`<div class="pk"><div class="pkh"><span>${p.m==='f'?'🤝':'📦'} ${esc(p.k)}<span class="pkn">　${p.n} 件</span></span>${pkTag(p)}</div>
+      <div class="steps">${[['已買到',true],[p.m==='f'?'已準備好':'已包好',p.st>=1],[p.m==='f'?'已面交':'已出貨',p.st>=2]].map(([x,on])=>`<div class="${on?'on':''}"><i></i>${x}</div>`).join('')}</div></div>`;
+    const wq=bq-bg-lv.filter(l=>l.s==='fail'||l.s==='part').reduce((a,l)=>a+l.q-Math.min(l.g,l.q),0);
     if(d.t){document.getElementById('t').textContent=d.t;document.title=d.t+'・訂單進度'}
     const lab=l=>l.s==='x'?'取消':l.g>=l.q?'已買到':l.s==='fail'?'沒買到':l.s==='part'?`買到 ${l.g}/${l.q}`:l.s==='tbd'?(l.g?`已先買 ${l.g}・待確認`:'待確認'):l.g?`已買 ${l.g}/${l.q}`:'等待採購';
     const cls=l=>l.g>=l.q?'got':(l.s==='fail'||l.s==='part')?'fail':'';
     const got=d.lines.reduce((a,l)=>a+l.g,0),all=d.lines.reduce((a,l)=>a+l.q,0);
     M.innerHTML=(d.nt?`<div class="card notice"><b>📢 公告</b><p>${esc(d.nt).replace(/\n/g,'<br>')}</p></div>`:'')+`<div class="card"><div class="who">@${esc(d.c)}</div><div class="muted">訂單狀態：<b style="color:var(--ink)">${esc(stl)}</b></div>
-      ${d.st==='取消'?'<div class="cancel">這筆訂單已取消</div>':`<div class="steps">${STEPS.map(([x,on])=>`<div class="${on?'on':''}"><i></i>${x}</div>`).join('')}</div>`}</div>
+      ${d.st==='取消'?'<div class="cancel">這筆訂單已取消</div>':`<div class="steps">${STEPS.map(([x,on])=>`<div class="${on?'on':''}"><i></i>${x}</div>`).join('')}</div>`}
+      ${multi?`<div style="margin-top:14px"><b>包裹</b>${PK.map(pkHtml).join('')}${wq>0?`<p class="muted" style="margin:8px 0 0">另外還有 ${wq} 件在等採購，買到後會再排進包裹。</p>`:''}</div>`:''}</div>
       <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b>商品</b><span class="muted">已買到 ${got} / ${all}</span></div>
-      <ul>${d.lines.map(l=>`<li><span>${esc(l.n)}${l.v?' '+esc(l.v):''}<span class="pr">${l.p?`${nt(l.p)} × ${l.q}${l.q>1?` = ${nt(l.p*l.q)}`:''}`:l.p===0?'價格待定':''}</span></span><span class="tag ${cls(l)}">${lab(l)}</span></li>`).join('')||'<li class="muted">還沒有商品</li>'}</ul></div>
+      <ul>${d.lines.map(l=>`<li><span>${esc(l.n)}${l.v?' '+esc(l.v):''}${multi&&Array.isArray(l.b)?l.b.map(j=>PK[j]?`<span class="bt">${esc(shortB(PK[j]))}</span>`:'').join(''):''}<span class="pr">${l.p?`${nt(l.p)} × ${l.q}${l.q>1?` = ${nt(l.p*l.q)}`:''}`:l.p===0?'價格待定':''}</span></span><span class="tag ${cls(l)}">${lab(l)}</span></li>`).join('')||'<li class="muted">還沒有商品</li>'}</ul></div>
       <div class="card"><div class="amt"><span>${/^應收/.test(d.amt)?'應付金額':'預估金額'}</span><span>${esc(d.amt.replace(/^(應收|預估) /,''))}</span></div><p class="muted" style="margin:6px 0 0">${/^應收/.test(d.amt)?'只算已經買到的商品。':'目前照全部商品計算，最後只收買到的部分。'}</p></div>
       <p class="muted" style="text-align:center">更新時間 ${new Date(d.up||Date.now()).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</p>`;
   };
