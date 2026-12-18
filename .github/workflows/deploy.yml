@@ -3,11 +3,17 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+# 一次只部署一個；連續合併時，舊的還在排隊就取消，只部署最新的 main（避免舊版晚完成、蓋掉新版）
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Stamp version
         run: |
           V="$(date +%s)"
