@@ -958,8 +958,8 @@ function dSettle(R){
   const n0=n=>Math.round(n).toLocaleString(),half=r=>r.profit/2,nt=n=>(n<0?'−':'')+'NT$'+Math.abs(Math.round(n)).toLocaleString();
   const byP={};for(const r of due){const p=ptOf(r.c);byP[p]=(byP[p]||0)+half(r)}
   const dt=t=>t?new Date(t).toLocaleDateString('zh-TW',{year:'numeric',month:'numeric',day:'numeric'}):'';
-  const row=r=>`<div class="dsl"><span class="t"><a href="#" data-camp="${esc(r.c.id)}" style="color:inherit">${esc(r.c.title)}</a><small>${esc(ptOf(r.c))}${r.c.frozen?'':'・還沒凍結，數字可能還會變'}</small></span><span class="a">每人一半 ${nt(half(r))}</span><button data-settle="${esc(r.c.id)}">標記已結清</button></div>`;
-  const drow=r=>`<div class="dsl"><span class="t"><span>${esc(r.c.title)}</span><small>${esc(ptOf(r.c))}・${dt(r.c.settled.at)} 結清${r.c.settled.by?'・'+esc(String(r.c.settled.by).split('@')[0]):''}</small></span><span class="a">${nt(half(r))}</span><button data-unsettle="${esc(r.c.id)}">改回未結</button></div>`;
+  const row=r=>`<div class="dsl"><span class="t"><a href="#" data-camp="${esc(r.c.id)}" style="color:inherit">${esc(r.c.title)}</a><small>${esc(ptOf(r.c))}${r.c.frozen?'':'・還沒凍結，數字可能還會變'}</small></span><span class="a">每人一半 ${nt(half(r))}</span><input data-snote="${esc(r.c.id)}" placeholder="備註（選填）" style="flex:1 1 200px;width:auto"><button data-settle="${esc(r.c.id)}">標記已結清</button></div>`;
+  const drow=r=>`<div class="dsl"><span class="t"><span>${esc(r.c.title)}</span><small>${esc(ptOf(r.c))}・${dt(r.c.settled.at)} 結清${r.c.settled.by?'・'+esc(String(r.c.settled.by).split('@')[0]):''}</small>${r.c.settled.note?`<small style="color:var(--ink)">📝 ${esc(r.c.settled.note)}</small>`:''}</span><span class="a">${nt(half(r))}</span><button data-unsettle="${esc(r.c.id)}">改回未結</button></div>`;
   return `<section class="dcard"><h3>結帳</h3><p class="muted">每一團和合夥人分完錢就按「標記已結清」。金額是這一團的利潤 ÷ 2。</p>
   <div class="dk" style="margin:0 0 6px"><div class="${due.length?'hl':''}"><small>還沒結的團</small><b>${due.length} 團</b></div>${Object.entries(byP).map(([p,v])=>`<div><small>${esc(p)}・還沒結的每人一半</small><b>${n0(v)}</b></div>`).join('')}</div>
   ${due.map(row).join('')||'<p class="muted" style="margin:10px 0 0">這個篩選範圍的團都結清了 ✓</p>'}
@@ -968,7 +968,8 @@ function dSettle(R){
 async function dSettleSet(id,on,b){
   const c=camps.find(x=>x.id===id);if(!c)return;
   if(!on&&b.textContent!=='確定改回未結？'){b.textContent='確定改回未結？';return}
-  b.disabled=true;const val=on?{at:Date.now(),by:authUser&&authUser.email||''}:null;
+  b.disabled=true;const ni=document.querySelector(`[data-snote="${CSS.escape(id)}"]`),note=ni?ni.value.trim():'';
+  const val=on?{at:Date.now(),by:authUser&&authUser.email||'',...(note?{note}:{})}:null;
   // 結帳紀錄不算改到團的資料，凍結的團也可以標
   ALLOWW=true;try{await db.doc('campaigns/'+id).set({settled:val},true);c.settled=val;toast(on?'已標記結清':'已改回未結');const y=scrollY;vDash();scrollTo(0,y)}catch(e){fail(e);b.disabled=false}finally{ALLOWW=false}
 }
@@ -982,7 +983,7 @@ function dStock(){
   if(!G.length)return `<section class="dcard"><h3>庫存待賣清單</h3><p class="muted" style="margin:0">未凍結的團目前沒有庫存（買到的都分給客人了）。</p></section>`;
   return `<section class="dcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 14px;align-items:flex-end"><div><h3>庫存待賣清單</h3><p class="muted" style="margin:0">買了但還沒分給任何人的每一件。賣掉就勾起來；之後到那一團建單，這件就會自動從清單消失。</p></div>
   <div class="dk dks"><div><small>還剩</small><b>${left} 件</b></div><div><small>壓著的成本 NT$</small><b>${Math.round(cost).toLocaleString()}</b></div><div class="hl"><small>全部賣掉可收 NT$</small><b>${Math.round(rev).toLocaleString()}</b></div></div></div>
-  <div class="dsk">${G.map(g=>`<div><h4><a href="#" data-camp="${esc(g.c.id)}" style="color:inherit">${esc(g.c.title)}</a><span>${g.its.filter(x=>!x.on).length} 件</span></h4>${g.its.map(x=>`<label class="${x.on?'sold':''}"><input type="checkbox" data-tick="${esc(g.c.id)}" data-k="${esc(x.s.k)}"${x.on?' checked':''}><span class="nm"><span>${esc(x.s.name+(x.s.v?'・'+x.s.v:''))}</span><small>${[x.on?'已賣出，記得到這團建單':'',x.a,'成本 '+x.s.cost.toLocaleString()].filter(Boolean).join('・')}</small></span><span class="pr">NT$${x.s.price.toLocaleString()}</span></label>`).join('')}</div>`).join('')}</div>
+  <div class="dsk">${G.map(g=>`<div><h4><a href="#" data-camp="${esc(g.c.id)}" style="color:inherit">${esc(g.c.title)}</a><span>${g.c.settled?'已結清・':''}${g.its.filter(x=>!x.on).length} 件</span></h4>${g.c.settled&&g.c.settled.note?`<p class="muted" style="margin:4px 0 2px;font-size:12px">📝 ${esc(g.c.settled.note)}</p>`:''}${g.its.map(x=>`<label class="${x.on?'sold':''}"><input type="checkbox" data-tick="${esc(g.c.id)}" data-k="${esc(x.s.k)}"${x.on?' checked':''}><span class="nm"><span>${esc(x.s.name+(x.s.v?'・'+x.s.v:''))}</span><small>${[x.on?'已賣出，記得到這團建單':'',x.a,'成本 '+x.s.cost.toLocaleString()].filter(Boolean).join('・')}</small></span><span class="pr">NT$${x.s.price.toLocaleString()}</span></label>`).join('')}</div>`).join('')}</div>
   ${sold?`<div class="dtip">勾掉的 ${sold} 件還沒算進營收。到那一團的「＋新增」建單後，營收會自動加上，這件也會從清單拿掉。</div>`:''}</section>`;
 }
 async function dTick(el){
