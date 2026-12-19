@@ -256,7 +256,7 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clea
 // 凍結：已結束的檔期只能看，不能改，也不做任何背景寫入
 const FZ=()=>!!(CAMP&&CAMP.frozen);let ALLOWW=false;
 // 凍結時還能按的（只看、複製、切換篩選），其他按鈕一律停用
-const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||ds.pkf||ds.pksall||ds.pks!=null||b.id==='pkcopy'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.settle||ds.unsettle||ds.f||ds.fb!=null||ds.trk||ds.msg||ds.mk||['tripcopy','campnew','dimport','namecopy','mcopy','stockcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
+const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||ds.pkf||ds.pksall||ds.pks!=null||b.id==='pkcopy'||b.id==='pktrk'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.settle||ds.unsettle||ds.f||ds.fb!=null||ds.trk||ds.msg||ds.mk||['tripcopy','campnew','dimport','namecopy','mcopy','stockcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
 const fail=e=>{if(e&&e.code==='frozen'){toast('這一檔已凍結，要修改請先到「設定」解除凍結');return}console.error(e);if(e&&e.code==='resource-exhausted'){warnS('今天的免費額度用完了，改動暫時存不進去（台灣時間下午 4 點後恢復）');return}toast(e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'這個帳號沒有權限，請用指定的 Google 帳號登入':'儲存失敗，再試一次')};
 const prod=id=>products.find(p=>p.id===id);
 const norm=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
@@ -590,7 +590,7 @@ async function reqAct(kind,id,btn){
 }
 
 /* ---------- 包貨 ---------- */
-let pkSel='',pkShown=[],pkAll=false;
+let pkSel='',pkShown=[],pkShownO=[],pkAll=false;
 let pkF='all';
 const PKF=[['all','還沒出貨'],['noshop','沒放賣場',1],['unchk','待對帳',1],['ok','已對帳',1],['unpk','還沒包'],['pk','已包好'],['shipped','已出貨'],['avoid','有避開時段']];
 function vPack(){
@@ -623,13 +623,13 @@ function vPack(){
     ${o.tog?'<p class="note">客人要全部到齊再一起出</p>':''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}
     ${slSel&&!done?`<div class="shoprow">${SHOPS().length?`<label>賣場 <select class="mini" data-pshop="${esc(o.id)}" data-k="${esc(pkSel)}"><option value="">不放連結</option>${SHOPS().map(s=>`<option value="${esc(s.id)}"${sh(o)===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}${sh(o)&&!shopById(sh(o))?'<option selected value="'+esc(sh(o))+'">（已刪除的賣場）</option>':''}</select></label>${sh(o)?`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:20px;min-height:20px" data-pok="${esc(o.id)}" data-k="${esc(pkSel)}"${ok(o)?' checked':''}> 已對帳（客人按鈕反灰）</label>`:''}`:'<span class="muted">到「設定 → 出貨」加賣貨便賣場後，這裡可以選</span>'}</div>`:''}
     ${done?'':`<div class="foot"><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" style="width:22px;min-height:22px" data-ppk="${esc(o.id)}" data-k="${esc(pkSel)}"${pkd(o)?' checked':''}> 這包已包好</label><button data-pdone="${esc(o.id)}" data-k="${esc(pkSel)}">這包已出貨</button></div>`}</article>`};
-  pkShown=list.map(o=>o.customer);
+  pkShown=list.map(o=>o.customer);pkShownO=list;
   V.innerHTML=`<div class="chips" style="margin:14px 0 4px;flex-wrap:wrap">${shownKeys.map(k=>`<button class="chip${k===pkSel?' on':''}" data-pks="${esc(k)}">${pkIcon(k)} ${esc(pkName(k))} ${P[k].filter(o=>!shipped(o,k)).length}</button>`).join('')}${allKeys.length>shownKeys.length?`<button class="chip" data-pksall="1">已出完的包裹…</button>`:''}</div>
   <p class="muted">一張單會照出貨方式和到貨批次拆成幾包。到貨批次在「採購 → 採買紀錄」每一趟下面設定。</p>
   ${pkAll?`<div class="chips" style="flex-wrap:wrap;margin:0 0 6px">${allKeys.filter(k=>!shownKeys.includes(k)).map(k=>`<button class="chip" data-pks="${esc(k)}">${pkIcon(k)} ${esc(pkName(k))}（已出完）</button>`).join('')}</div>`:''}
   ${shopTool()}
   <div class="fbar"><span class="muted">篩選</span><div class="chips" style="flex-wrap:wrap">${fchips}</div></div>
-  <section class="prod"><div class="ph"><b>${pkIcon(pkSel)} ${esc(pkName(pkSel))}・${esc(PKF.find(f=>f[0]===pkF)[1])}</b><span class="muted">${list.length} 人・${nItems} 件${list.length?' <button class="mini" id="pkcopy">複製帳號</button>':''}</span></div>${list.length?`<ul class="lines" style="padding:8px 14px 12px">${pick}</ul>`:'<p class="muted" style="padding:0 14px 10px;margin:0">這個分類沒有人</p>'}</section>
+  <section class="prod"><div class="ph"><b>${pkIcon(pkSel)} ${esc(pkName(pkSel))}・${esc(PKF.find(f=>f[0]===pkF)[1])}</b><span class="muted">${list.length} 人・${nItems} 件${list.length?' <button class="mini" id="pkcopy">複製帳號</button> <button class="mini" id="pktrk">複製帳號＋追蹤連結</button>':''}</span></div>${list.length?`<ul class="lines" style="padding:8px 14px 12px">${pick}</ul>`:'<p class="muted" style="padding:0 14px 10px;margin:0">這個分類沒有人</p>'}</section>
   ${list.map(card).join('')}<div style="height:30px"></div>`;
 }
 async function pkDone(id,k,btn){const o=orders.find(x=>x.id===id);if(!o)return;
@@ -788,6 +788,7 @@ document.addEventListener('click',async e=>{
   if(ds.pks!=null){pkSel=ds.pks;return vPack()}
   if(ds.pkf){pkF=ds.pkf;return vPack()}
   if(ds.pksall){pkAll=!pkAll;return vPack()}
+  if(b.id==='pktrk')return copyText(pkShownO.filter(o=>o.pub&&!o.personal).map(o=>o.customer+'\t'+new URL('/track/?t='+o.pub,location.href).href).join('\n'));
   if(b.id==='pkcopy')return copyText(pkShown.map(c=>'@'+c).join('\n'));
   if(ds.pdone)return pkDone(ds.pdone,ds.k,b);
   if(b.id==='shimpgo'){SHT.plan=planImport(SHT.imp);return vPack()}
