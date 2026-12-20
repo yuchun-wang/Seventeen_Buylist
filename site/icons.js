@@ -13,6 +13,9 @@
     search:'<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
     sparkle:'<path d="M12 3.5 13.8 10.2 20.5 12 13.8 13.8 12 20.5 10.2 13.8 3.5 12 10.2 10.2Z"/>',
     chart:'<path d="M5 20V13"/><path d="M12 20V5"/><path d="M19 20v-9"/>',
+    link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    arrow:'<path d="M4 12h15"/><path d="m14 7 5 5-5 5"/>',
+    swap:'<path d="M4 8h14"/><path d="m14.5 4.5 3.5 3.5-3.5 3.5"/><path d="M20 16H6"/><path d="m9.5 12.5-3.5 3.5 3.5 3.5"/>',
     fee:'<path d="M3.5 7.5 12 3.5l8.5 4v4"/><path d="M3.5 7.5v9L12 20.5"/><path d="M12 11.5 3.5 7.5"/><path d="M17.5 14v6M14.5 17h6"/>'
   };
   window.ic=(n,cls)=>`<svg class="icn${cls?' '+cls:''}" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}</svg>`;

@@ -156,6 +156,10 @@ ul.plain{list-style:none;margin:6px 0;padding:0}ul.plain li{padding:3px 0}
 .bt{font-style:normal;font-size:12px;margin-left:6px;border-radius:6px;padding:1px 6px;white-space:nowrap}
 .bt0{background:#dce9ff;color:#1f4d99}.bt1{background:#ffe9a8;color:#7a5200}.bt2{background:#e6dcff;color:#4b2a99}.bt-1{background:var(--bg);color:var(--mute);border:1px dashed var(--line)}
 .lines .got .bt0{color:#1f4d99}.lines .got .bt1{color:#7a5200}
+.btm{background:#d9f2ea;color:#1d6b52}.bts{background:#ffd9c2;color:#8a3a0e}
+.golink{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.slip.flash{outline:3px solid #f2a7c3;outline-offset:2px;transition:outline-color 1s}
+.swrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.swrow>span:first-child{font-weight:600}
 select.mini{width:auto;min-height:30px;font-size:12px;padding:0 4px;margin-left:8px}
 .foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}
 .foot .amt{font-weight:700;white-space:nowrap}.foot div{display:flex;flex-wrap:wrap;gap:6px}
@@ -256,7 +260,7 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clea
 // 凍結：已結束的檔期只能看，不能改，也不做任何背景寫入
 const FZ=()=>!!(CAMP&&CAMP.frozen);let ALLOWW=false;
 // 凍結時還能按的（只看、複製、切換篩選），其他按鈕一律停用
-const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||ds.pkf||ds.pksall||ds.pks!=null||b.id==='pkcopy'||b.id==='pktrk'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.settle||ds.unsettle||ds.f||ds.fb!=null||ds.trk||ds.msg||ds.mk||['tripcopy','campnew','dimport','namecopy','mcopy','stockcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
+const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||ds.pkf||ds.pksall||ds.goto||ds.pks!=null||b.id==='pkcopy'||b.id==='pktrk'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.settle||ds.unsettle||ds.f||ds.fb!=null||ds.trk||ds.msg||ds.mk||['tripcopy','campnew','dimport','namecopy','mcopy','stockcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
 const fail=e=>{if(e&&e.code==='frozen'){toast('這一檔已凍結，要修改請先到「設定」解除凍結');return}console.error(e);if(e&&e.code==='resource-exhausted'){warnS('今天的免費額度用完了，改動暫時存不進去（台灣時間下午 4 點後恢復）');return}toast(e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'這個帳號沒有權限，請用指定的 Google 帳號登入':'儲存失敗，再試一次')};
 const prod=id=>products.find(p=>p.id===id);
 const norm=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
@@ -317,18 +321,61 @@ function batchAlloc(A){
     while(need>0&&q.length){const l=q[0],t=Math.min(l.n,need),last=seg[seg.length-1];if(last&&last.a===l.a)last.n+=t;else seg.push({a:l.a,n:t});l.n-=t;need-=t;if(!l.n)q.shift()}
     if(need>0)seg.push({a:'',n:need});
     out[o.id+'|'+i]=seg}
+  SWINFO={};for(const s of SWAPS())SWINFO[s.id]=applySwap(out,s);
   return out}
+/* ---------- 調度 ---------- */
+// config/main.swaps=[{id,k:'商品id|款式',from:訂單id,to:訂單id,n,at}]：把 from 早到的那件和 to 晚到的那件對調批次。
+// 只換批次標籤，買到幾件、應收多少都不變。
+const SWAPS=()=>Array.isArray(cfg.swaps)?cfg.swaps:[];
+let SWINFO={};
+const itKey=it=>it.p+'|'+(it.v||'_');
+const segsOf=(out,o,k)=>(o.items||[]).flatMap((it,i)=>itKey(it)===k?(out[o.id+'|'+i]||[]).filter(sg=>sg.n>0).map(sg=>({i,it,sg})):[]);
+const latestOf=(o,out)=>{let x=-2,a='';(o.items||[]).forEach((it,i)=>{for(const sg of out[o.id+'|'+i]||[]){const j=bIdx(sg.a);if(j>x){x=j;a=sg.a}}});return a};
+const pkKey=(o,it,a,lat)=>{const m=shipOf(o,it);return m==='賣貨便'?'賣貨便｜'+arrName(o.tog?lat:a):m};
+function applySwap(out,s,check){
+  const fo=orders.find(o=>o.id===s.from),to=orders.find(o=>o.id===s.to),n=s.n||1;
+  if(!fo||!to)return{why:'訂單不見了'};
+  if(fo.status==='取消'||to.status==='取消')return{why:'有一張單取消了'};
+  const F=segsOf(out,fo,s.k),T=segsOf(out,to,s.k);
+  if(!F.length)return{why:'@'+fo.customer+' 沒有分到這件商品'};
+  if(!T.length)return{why:'@'+to.customer+' 沒有這件商品，或還沒分到貨'};
+  const fe=[...F].sort((a,b)=>bIdx(a.sg.a)-bIdx(b.sg.a))[0],tl=[...T].sort((a,b)=>bIdx(b.sg.a)-bIdx(a.sg.a))[0];
+  const a1=fe.sg.a,a2=tl.sg.a;
+  if(bIdx(a1)>=bIdx(a2))return{why:'@'+fo.customer+' 的貨沒有比 @'+to.customer+' 早到，對調沒有差別'};
+  if(fe.sg.n<n||tl.sg.n<n)return{why:'數量不夠，請一件一件調'};
+  const fl=latestOf(fo,out),tlat=latestOf(to,out);
+  if(check){
+    const fk=pkKey(fo,fe.it,a1,fl),tk=pkKey(to,tl.it,a2,tlat);
+    if((fo.pdone||{})[fk]||fo.status==='已出貨')return{why:'@'+fo.customer+' 那包已經出貨了，拿不回來'};
+    if((to.pdone||{})[tk]||to.status==='已出貨')return{why:'@'+to.customer+' 那包已經出貨了'};
+  }
+  const mv=(key,from,toA,m)=>{const L=out[key];const x=L.find(sg=>sg.a===from&&!sg.sw)||L.find(sg=>sg.a===from);x.n-=m;
+    const y=L.find(sg=>sg.a===toA&&sg.sw);if(y){y.n+=m;y.sw+=m}else L.push({a:toA,n:m,sw:m});out[key]=L.filter(sg=>sg.n>0)};
+  mv(fo.id+'|'+fe.i,a1,a2,n);mv(to.id+'|'+tl.i,a2,a1,n);
+  return{ok:true,a1,a2,fi:fe.i,ti:tl.i}}
+const swState=(s,BA)=>{const I=SWINFO[s.id];if(!I||!I.ok)return{bad:I?I.why:'還沒算'};
+  const fo=orders.find(o=>o.id===s.from),to=orders.find(o=>o.id===s.to);
+  const fk=pkKey(fo,fo.items[I.fi],I.a2,latestOf(fo,BA)),tk=pkKey(to,to.items[I.ti],I.a1,latestOf(to,BA));
+  const sent=(o,k)=>!!(o.pdone||{})[k]||o.status==='已出貨';
+  return{fo,to,fk,tk,back:sent(fo,fk),given:sent(to,tk),a1:I.a1,a2:I.a2}};
 // 一張單拆成幾個包裹：賣貨便照到貨批次分，面交照日期分
 function orderPkgs(o,A,BA){
-  const pk={},wait=[];let latest=-2,latestA='';
+  const pk={},wait=[],per={};let latest=-2,latestA='';
   (o.items||[]).forEach((it,i)=>{for(const sg of BA[o.id+'|'+i]||[]){const x=bIdx(sg.a);if(x>latest){latest=x;latestA=sg.a}}});
   (o.items||[]).forEach((it,i)=>{const r=A.res[o.id+'|'+i];if(!r||r.s==='x')return;
     if(r.n>r.g)wait.push({it,n:r.n-r.g});
-    for(const sg of BA[o.id+'|'+i]||[]){const m=shipOf(o,it);const key=m==='賣貨便'?'賣貨便｜'+arrName(o.tog?latestA:sg.a):m;(pk[key]??=[]).push({it,n:sg.n,a:sg.a})}});
-  return{pk,wait}}
+    for(const sg of BA[o.id+'|'+i]||[]){const m=shipOf(o,it);const key=m==='賣貨便'?'賣貨便｜'+arrName(o.tog?latestA:sg.a):m;(pk[key]??=[]).push({it,n:sg.n,a:sg.a,sw:sg.sw||0});(per[i]??=[]).push({k:key,n:sg.n,sw:sg.sw||0})}});
+  return{pk,wait,per}}
 const pkSort=(a,b)=>{const r=k=>k.startsWith('賣貨便｜')?[0,bIdx(k.slice(4))]:[1,(i=>i<0?99:i)(SHIPS().indexOf(k))];const x=r(a),y=r(b);return x[0]-y[0]||x[1]-y[1]||a.localeCompare(b)};
 const pkName=k=>k.startsWith('賣貨便｜')?'賣貨便・'+k.slice(4)+'後寄':k;
 const pkIcon=k=>ic(k.startsWith('賣貨便')?'box':'meet');
+const pkShort=k=>k.startsWith('賣貨便｜')?'賣貨便 '+k.slice(4):k;
+const pkCls=k=>k.startsWith('賣貨便｜')?'bt bt'+bIdx(k.slice(4)):'bt btm';
+const swTag=n=>`<em class="bt bts">調度${n>1?' ×'+n:''}</em>`;
+function itemTags(o,X,i){const L=(X&&X.per[i])||[],tot=L.reduce((a,x)=>a+x.n,0),by={};
+  for(const x of L){const b=by[x.k]??={n:0,sw:0};b.n+=x.n;b.sw+=x.sw}
+  return Object.keys(by).sort(pkSort).map(k=>(by[k].sw?swTag(by[k].sw):'')+`<em class="${pkCls(k)}">${esc(pkShort(k))}${Object.keys(by).length>1||by[k].n<tot?' ×'+by[k].n:''}${(o.pdone||{})[k]?'（已出）':''}</em>`).join('')}
+let GOTO='';
 // 賣貨便賣場：存在 config/main.shops=[{id,name,url}]；包裹綁賣場 orders.shop={包裹名:賣場id}；對帳過 orders.shopok={包裹名:true}（客人按鈕反灰）
 const SHOPS=()=>Array.isArray(cfg.shops)?cfg.shops:[];
 const shopById=id=>SHOPS().find(s=>s.id===id);
@@ -487,8 +534,10 @@ function oList(){
   const list=orders.filter(o=>(fst==='all'?o.status!=='取消':o.status===fst)&&(!fbuy||bstate(o,A)===fbuy)&&(!nq||norm([o.customer,o.note,(o.items||[]).map(label).join(' ')].join(' ')).includes(nq))).sort((a,b)=>(VIP(b)-VIP(a))||((b.seq||0)-(a.seq||0)));
   $('#olist').innerHTML=list.map(o=>{const I=info(o,A),si=ST.indexOf(o.status);
     const amt=o.personal?'自用・另外結算':I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due);
-    return `<article class="slip s${si}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.channel||'')}${o.packed?' · 已包好':''}</div></div><select data-st="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><ul class="lines">${I.lines.map(l=>`<li class="${l.r.s}"><span>${esc(label(l.it))}</span><em>${badge(l.r)}</em></li>`).join('')||'<li>還沒選商品</li>'}</ul>${shipLine(o,A,BA)}${o.shipFee&&o.status!=='取消'?`<p class="shipln">${ic('fee')}加收運費 ${money(o.shipFee)}</p>`:''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}<div class="foot"><span class="amt">${amt}</span><div>${o.pub&&!o.personal?`<a class="btn" href="/track/?t=${encodeURIComponent(o.pub)}" target="_blank" rel="noopener">追蹤頁 ↗</a><button data-trk="${esc(o.pub)}">追蹤訊息</button>`:''}<button data-edit="${esc(o.id)}">編輯</button></div></div></article>`}).join('')||`<p class="empty">${orders.length?'沒有符合的訂單':'還沒有訂單'}</p>`;
+    const X=o.status==='取消'||(CAMP&&CAMP.imported)?null:orderPkgs(o,A,BA);
+    return `<article class="slip s${si}" data-oid="${esc(o.id)}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.channel||'')}${o.packed?' · 已包好':''}</div></div><select data-st="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><ul class="lines">${I.lines.map((l,i)=>`<li class="${l.r.s}"><span>${esc(label(l.it))}</span><em>${badge(l.r)}</em>${itemTags(o,X,i)}</li>`).join('')||'<li>還沒選商品</li>'}</ul>${shipLine(o,A,BA)}${o.shipFee&&o.status!=='取消'?`<p class="shipln">${ic('fee')}加收運費 ${money(o.shipFee)}</p>`:''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}<div class="foot"><span class="amt">${amt}</span><div>${o.pub&&!o.personal?`<a class="btn" href="/track/?t=${encodeURIComponent(o.pub)}" target="_blank" rel="noopener">追蹤頁 ↗</a><button data-trk="${esc(o.pub)}">追蹤訊息</button>`:''}<button data-edit="${esc(o.id)}">編輯</button></div></div></article>`}).join('')||`<p class="empty">${orders.length?'沒有符合的訂單':'還沒有訂單'}</p>`;
   oShown=list;
+  if(GOTO){const id=GOTO;GOTO='';setTimeout(()=>{const el=document.querySelector(`[data-oid="${CSS.escape(id)}"]`);if(!el)return toast('找不到這張單');el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2600)},60)}
 }
 
 function shipLine(o,A,BA){if(o.status==='取消'||(CAMP&&CAMP.imported))return '';const X=orderPkgs(o,A,BA),ks=Object.keys(X.pk).sort(pkSort);
@@ -616,8 +665,8 @@ function vPack(){
   const fchips=PKF.filter(f=>!f[2]||slSel).map(([id,lb])=>{const n=all.filter(T[id]).length;return `<button class="chip fchip${id===pkF?' on':''}" data-pkf="${id}">${esc(lb)} <b>${n}</b></button>`}).join('');
   const card=o=>{const X=per[o.id],L=X.pk[pkSel],others=Object.keys(X.pk).filter(k=>k!==pkSel).sort(pkSort),done=shipped(o,pkSel);
     const badges=[slSel&&!o.personal?(sh(o)?(ok(o)?'<em class="st st-ok">已對帳</em>':`<em class="st st-shop">${esc((shopById(sh(o))||{}).name||'賣場')}</em>`):'<em class="st st-no">沒放賣場</em>'):'',done?'<em class="st st-done">已出貨</em>':pkd(o)?'<em class="st st-pk">已包好</em>':''].join('');
-    return `<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.personal?' · 自用':o.status==='已確認'?' · 還沒收款':''}</div></div><div class="sts">${badges}</div></div>
-    <ul class="lines">${L.map(l=>`<li class="got"><span>${esc(label({...l.it,q:l.n}))}</span>${bTag(l.a)}</li>`).join('')}${X.wait.map(w=>`<li class="fail"><span>${esc(label({...w.it,q:w.n}))}</span><em>還沒買到</em></li>`).join('')}</ul>
+    return `<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><a class="cust golink" href="#orders" data-goto="${esc(o.id)}" title="到訂單頁看這張單">@${esc(o.customer)} ${ic('link')}</a><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.personal?' · 自用':o.status==='已確認'?' · 還沒收款':''}</div></div><div class="sts">${badges}</div></div>
+    <ul class="lines">${L.map(l=>`<li class="got"><span>${esc(label({...l.it,q:l.n}))}</span>${l.sw?swTag(l.sw):''}${bTag(l.a)}</li>`).join('')}${X.wait.map(w=>`<li class="fail"><span>${esc(label({...w.it,q:w.n}))}</span><em>還沒買到</em></li>`).join('')}</ul>
     ${others.length?`<p class="muted" style="margin:2px 0">這張單還有：${others.map(k=>`${pkIcon(k)} ${esc(pkName(k))} ${X.pk[k].reduce((a,l)=>a+l.n,0)} 件${(o.pdone||{})[k]?'（已出）':''}`).join('、')}</p>`:''}
     ${o.avoid?`<p class="avoid">${ic('alert')}避開出貨時段：${esc(o.avoid)}</p>`:''}
     ${o.tog?'<p class="note">客人要全部到齊再一起出</p>':''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}
@@ -627,7 +676,7 @@ function vPack(){
   V.innerHTML=`<div class="chips" style="margin:14px 0 4px;flex-wrap:wrap">${shownKeys.map(k=>`<button class="chip${k===pkSel?' on':''}" data-pks="${esc(k)}">${pkIcon(k)} ${esc(pkName(k))} ${P[k].filter(o=>!shipped(o,k)).length}</button>`).join('')}${allKeys.length>shownKeys.length?`<button class="chip" data-pksall="1">已出完的包裹…</button>`:''}</div>
   <p class="muted">一張單會照出貨方式和到貨批次拆成幾包。到貨批次在「採購 → 採買紀錄」每一趟下面設定。</p>
   ${pkAll?`<div class="chips" style="flex-wrap:wrap;margin:0 0 6px">${allKeys.filter(k=>!shownKeys.includes(k)).map(k=>`<button class="chip" data-pks="${esc(k)}">${pkIcon(k)} ${esc(pkName(k))}（已出完）</button>`).join('')}</div>`:''}
-  ${shopTool()}
+  ${shopTool()}${swapTool(A,BA)}
   <div class="fbar"><span class="muted">篩選</span><div class="chips" style="flex-wrap:wrap">${fchips}</div></div>
   <section class="prod"><div class="ph"><b>${pkIcon(pkSel)} ${esc(pkName(pkSel))}・${esc(PKF.find(f=>f[0]===pkF)[1])}</b><span class="muted">${list.length} 人・${nItems} 件${list.length?' <button class="mini" id="pkcopy">複製帳號</button> <button class="mini" id="pktrk">複製帳號＋追蹤連結</button>':''}</span></div>${list.length?`<ul class="lines" style="padding:8px 14px 12px">${pick}</ul>`:'<p class="muted" style="padding:0 14px 10px;margin:0">這個分類沒有人</p>'}</section>
   ${list.map(card).join('')}<div style="height:30px"></div>`;
@@ -692,6 +741,48 @@ function shopTool(){if(!SHOPS().length)return'';
   <select id="shrecs"><option value="">選賣場</option>${SHOPS().map(s=>`<option value="${esc(s.id)}"${SHT.recShop===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}</select>
   <textarea id="shrec" rows="4" placeholder="貼上帳號" style="margin-top:8px">${esc(SHT.rec)}</textarea><div class="row"><button id="shrecgo">預覽對帳</button></div>
   ${planHtml(SHT.plan)}</details>`}
+const SW={open:false,k:'',from:'',to:'',arm:''};
+function swapCands(BA){const by={};
+  for(const o of orders){if(!FIRM.has(o.status))continue;(o.items||[]).forEach((it,i)=>{for(const sg of BA[o.id+'|'+i]||[])if(sg.n>0)((by[itKey(it)]??={})[o.id]??=new Set()).add(sg.a)})}
+  const ks=Object.keys(by).filter(k=>new Set(Object.values(by[k]).flatMap(x=>[...x])).size>1);
+  return{by,ks}}
+function swapPreview(BA){if(!SW.k||!SW.from||!SW.to)return'';
+  const s={id:'_new',k:SW.k,from:SW.from,to:SW.to,n:1},T=clone(BA),r=applySwap(T,s,true);
+  if(!r.ok)return `<div class="avoid" style="margin-top:8px">${ic('alert')}${esc(r.why)}</div>`;
+  const A=alloc(),line=o=>{const b=orderPkgs(o,A,BA),c=orderPkgs(o,A,T),out=[];
+    (o.items||[]).forEach((it,i)=>{if(itKey(it)!==SW.k)return;const f=x=>(x.per[i]||[]).map(y=>pkShort(y.k)+(y.n>1?' ×'+y.n:'')).join('、')||'—';const x=f(b),y=f(c);if(x!==y)out.push(`${esc(label({...it,q:1}))}：${esc(x)} → <b>${esc(y)}</b>`)});
+    const bk=Object.keys(b.pk).sort(pkSort).join(','),ck=Object.keys(c.pk).sort(pkSort).join(',');
+    return `<li>@${esc(o.customer)}：${out.join('；')||'包裹不變'}${bk!==ck?'':(out.length?'':'')}</li>`};
+  const fo=orders.find(o=>o.id===SW.from),to=orders.find(o=>o.id===SW.to);
+  return `<div class="shprev"><b>存檔前預覽：會改到這些</b><ul class="plain">${line(to)}${line(fo)}</ul><p class="muted">只換到貨批次，全團件數、金額不變。@${esc(fo.customer)} 那件改成 ${esc(arrName(r.a2))}，等那批到了再出給她。</p><div class="row"><button class="pri" id="swok">確認調度</button><button id="swcancel">取消</button></div></div>`}
+function swapTool(A,BA){const L=SWAPS();if(!L.length&&!BATCHES().length)return'';
+  const rows=L.map(s=>{const st=swState(s,BA),p=prod(s.k.split('|')[0]),v=s.k.split('|')[1],nm=(p?p.name:'?')+(vname(v)?' '+v:'');
+    const fo=orders.find(o=>o.id===s.from),to=orders.find(o=>o.id===s.to);
+    const tag=st.bad?`<em class="st st-no">沒套用：${esc(st.bad)}</em>`:st.back?'<em class="st st-ok">已補回</em>':`<em class="st st-shop">待 ${esc(arrName(st.a2))}補回</em>`;
+    return `<li class="swrow"><span>${esc(nm)} ×${s.n||1}</span><span>@${esc(fo?fo.customer:'?')} ${ic('arrow')} @${esc(to?to.customer:'?')}</span>${tag}<button class="mini" data-swdel="${esc(s.id)}">${SW.arm===s.id?'確定刪除？':'刪除'}</button></li>`}).join('');
+  const C=swapCands(BA),kn=k=>{const p=prod(k.split('|')[0]),v=k.split('|')[1];return (p?p.name:'?')+(vname(v)?' '+v:'')};
+  const holders=SW.k?Object.entries(C.by[SW.k]||{}):[],on=id=>orders.find(o=>o.id===id),bs=set=>[...set].sort((a,b)=>bIdx(a)-bIdx(b));
+  const maxB=holders.length?Math.max(...holders.flatMap(([,x])=>[...x].map(bIdx))):-9;
+  const fromL=holders.filter(([,x])=>bs(x).some(a=>bIdx(a)<maxB)).sort((a,b)=>(on(a[0]).seq||0)-(on(b[0]).seq||0));
+  const fMin=SW.from&&C.by[SW.k]&&C.by[SW.k][SW.from]?Math.min(...[...C.by[SW.k][SW.from]].map(bIdx)):-9;
+  const toL=holders.filter(([id,x])=>id!==SW.from&&[...x].some(a=>bIdx(a)>fMin)).sort((a,b)=>(on(a[0]).seq||0)-(on(b[0]).seq||0));
+  const opt=(L,cur)=>L.map(([id,x])=>`<option value="${esc(id)}"${id===cur?' selected':''}>@${esc(on(id).customer)}（${bs(x).map(arrName).map(esc).join('、')}）</option>`).join('');
+  return `<details class="set" id="swtool"${SW.open?' open':''}><summary><b>${ic('swap')}調度清單${L.length?`（${L.length}）`:''}</b></summary>
+  <p class="muted shs">把一位客人早到的貨先給另一位，給出去的人改等下一批。一次調一件。</p>
+  ${L.length?`<ul class="plain">${rows}</ul>`:'<p class="muted">還沒有調度。</p>'}
+  <h3 class="sh">新增調度</h3>
+  <div class="three"><div><label for="swk">商品</label><select id="swk"><option value="">選商品</option>${C.ks.sort().map(k=>`<option value="${esc(k)}"${k===SW.k?' selected':''}>${esc(kn(k))}</option>`).join('')}</select></div>
+  <div><label for="swf">從（拿誰的）</label><select id="swf"${SW.k?'':' disabled'}><option value="">選人</option>${opt(fromL,SW.from)}</select></div>
+  <div><label for="swt">給誰</label><select id="swt"${SW.from?'':' disabled'}><option value="">選人</option>${opt(toL,SW.to)}</select></div></div>
+  ${swapPreview(BA)}</details>`}
+async function swapCommit(btn){const s={id:rid().slice(0,10),k:SW.k,from:SW.from,to:SW.to,n:1,at:Date.now()};
+  const T=clone(batchAlloc(alloc())),r=applySwap(T,s,true);if(!r.ok)return toast(r.why);
+  btn.disabled=true;btn.textContent='寫入中…';
+  try{await db.doc('config/main').update({swaps:[...SWAPS(),s]});toast('調度已加上');SW.k=SW.from=SW.to='';vPack()}catch(er){fail(er);btn.disabled=false}}
+async function swapDel(id,btn){const s=SWAPS().find(x=>x.id===id);if(!s)return;const st=swState(s,batchAlloc(alloc()));
+  if(!st.bad&&st.given)return toast('@'+st.to.customer+' 那包已經寄出，不能刪；要調回來請另外新增一筆');
+  if(SW.arm!==id){SW.arm=id;return vPack()}SW.arm='';
+  try{await db.doc('config/main').update({swaps:SWAPS().filter(x=>x.id!==id)});toast('已刪除調度')}catch(er){fail(er)}}
 async function shopCommit(btn){const P=SHT.plan;if(!P)return;const f=P.kind==='imp'?'shop':'shopok';
   const ops=Object.entries(P.set).map(([id,v])=>['update','orders/'+id,{[f]:v}]);btn.disabled=true;btn.textContent='寫入中…';
   try{for(let i=0;i<ops.length;i+=400)await db.ops(ops.slice(i,i+400));toast(P.kind==='imp'?'賣場對應已寫入':'已反灰 '+P.ok.length+' 位');SHT.plan=null;if(P.kind==='rec')SHT.rec='';else SHT.imp='';vPack()}catch(er){fail(er);btn.disabled=false}}
@@ -795,6 +886,10 @@ document.addEventListener('click',async e=>{
   if(b.id==='shrecgo'){SHT.plan=planRec(SHT.rec,SHT.recShop);return vPack()}
   if(b.id==='shcancel'){SHT.plan=null;return vPack()}
   if(b.id==='shok')return shopCommit(b);
+  if(ds.goto){e.preventDefault();q='';fst='all';fbuy='';GOTO=ds.goto;if(view==='orders')oList();else location.hash='#orders';return}
+  if(b.id==='swok')return swapCommit(b);
+  if(b.id==='swcancel'){SW.k=SW.from=SW.to='';return vPack()}
+  if(ds.swdel)return swapDel(ds.swdel,b);
   if(ds.done){const p=prod(ds.done);try{await db.doc('products/'+p.id).update({done:!p.done})}catch(er){fail(er)}return}
   if(b.id==='dopen')return openDash();
   if(b.id==='dback')return showCamps();
@@ -823,7 +918,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='fcancel'){draft=null;location.hash='orders';return}
   if(b.id==='fdel'){if(!delArm){delArm=true;b.textContent='再按一次確定刪除';return}const did=draft.id;delArm=false;db.doc('orders/'+did).delete().catch(fail);draft=null;toast('已刪除');location.hash='orders';return}
   if(ds.ship){try{await db.doc('orders/'+ds.ship).update({status:'已出貨'});toast('已標記出貨')}catch(er){fail(er)}return}
-  if(b.id==='csave'){if(!got.c)return toast('設定還在載入，請稍等再按');const bats=[...new Set($('#cbat').value.split(/\n/).map(x=>x.trim()).filter(Boolean))],lost=bats.length?[...new Set(trips.map(t=>t.arr).filter(a=>a&&!bats.includes(a)))]:[];let shops;try{shops=parseShops($('#cshop').value)}catch(er){return toast(er.message)}if(lost.length&&!confirm('採購紀錄裡有標成「'+lost.join('」「')+'」的貨，這個批次不在新的清單裡，那些貨會變成「到貨時間未標」。確定要存嗎？'))return;setDirty=false;const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,cur:$('#ccur').value,rates:{...(cfg.rates||{}),...Object.fromEntries([...document.querySelectorAll('[data-rate]')].map(i=>[i.dataset.rate,Number(i.value)||0]))},notice:$('#cn').value.trim(),orderOpen:$('#co').checked,dmHandle:$('#cd').value.trim().replace(/^@/,''),orderLimit:Math.max(0,parseInt($('#cl').value,10)||0),orderNotice:$('#cg').value.trim(),trkMsg:$('#tk').value,ships:['賣貨便',...new Set($('#cship').value.split(/\n/).map(x=>x.trim()).filter(x=>x&&x!=='賣貨便'))],batches:bats,shops});toast('設定已儲存');render()}catch(er){fail(er)}return}
+  if(b.id==='csave'){if(!got.c)return toast('設定還在載入，請稍等再按');const bats=[...new Set($('#cbat').value.split(/\n/).map(x=>x.trim()).filter(Boolean))],lost=bats.length?[...new Set(trips.map(t=>t.arr).filter(a=>a&&!bats.includes(a)))]:[];let shops;try{shops=parseShops($('#cshop').value)}catch(er){return toast(er.message)}if(lost.length&&!confirm('採購紀錄裡有標成「'+lost.join('」「')+'」的貨，這個批次不在新的清單裡，那些貨會變成「到貨時間未標」。確定要存嗎？'))return;setDirty=false;const r=Number($('#cr').value);try{await db.doc('config/main').set({title:$('#ct').value.trim(),rate:r>0?r:4.3,cur:$('#ccur').value,rates:{...(cfg.rates||{}),...Object.fromEntries([...document.querySelectorAll('[data-rate]')].map(i=>[i.dataset.rate,Number(i.value)||0]))},notice:$('#cn').value.trim(),orderOpen:$('#co').checked,dmHandle:$('#cd').value.trim().replace(/^@/,''),orderLimit:Math.max(0,parseInt($('#cl').value,10)||0),orderNotice:$('#cg').value.trim(),trkMsg:$('#tk').value,ships:['賣貨便',...new Set($('#cship').value.split(/\n/).map(x=>x.trim()).filter(x=>x&&x!=='賣貨便'))],batches:bats,shops,...(cfg.swaps?{swaps:cfg.swaps}:{})});toast('設定已儲存');render()}catch(er){fail(er)}return}
   if(ds.psave){await saveP(ds.psave);return vSetup()}
   if(ds.pmove){
     const list=sortedP(),i=list.findIndex(p=>p.id===ds.pmove),j=i+(+ds.dir);
@@ -849,6 +944,9 @@ document.addEventListener('change',async e=>{
   if(ds.tick!=null)return dTick(t);
   if(ds.ish!=null&&draft){const it=draft.items[+ds.ish];if(it){if(t.value)it.sh=t.value;else delete it.sh}return}
   if(t.id==='shrecs'){SHT.recShop=t.value;return}
+  if(t.id==='swk'){SW.k=t.value;SW.from=SW.to='';SW.open=true;return vPack()}
+  if(t.id==='swf'){SW.from=t.value;SW.to='';SW.open=true;return vPack()}
+  if(t.id==='swt'){SW.to=t.value;SW.open=true;return vPack()}
   if(FZ()&&(ds.bset||ds.tset||ds.st||ds.pk||ds.ppk||ds.tarr||ds.pshop||ds.pok)){toast('這一檔已凍結，要修改請先到「設定」解除凍結');render();return}
   try{
     if(ds.bset){const n=parseInt(t.value,10);if(Number.isFinite(n)&&n>=0)bump(ds.bset,ds.v,0,n);else vBuy();return}
