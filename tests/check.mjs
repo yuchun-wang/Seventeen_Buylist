@@ -58,6 +58,11 @@ T.load({products:[P()],orders:[],cfg:{slips:{N1:{...S1,s:'改過',ed:['s']},N2:{
 const pl=T.slipPlan([{...S1,d:'777'},{...S1,no:'N3',a:'c3'}]);
 assert.deepEqual([pl.add,pl.upd,pl.gone.map(x=>x.no),pl.del,pl.set.N1.s,pl.set.N1.d],[1,1,['N2'],['M1'],'改過','777']);
 assert.deepEqual(Object.keys(T.slipAfter(pl)).sort(),['N1','N2','N3']);pl.rm=true;assert.deepEqual(Object.keys(T.slipAfter(pl)).sort(),['N1','N3']);
+// 內容少寫一件時，只放在有那件商品的那一包，不會跑到別批
+const N1={no:'N1',n:'王*明',a:'c1',t:'吊飾喆 x1'},N2={no:'N2',n:'王*明',a:'c1',t:'吊飾漢 x1'};
+T.load({products:[P({variants:['喆','漢','奎'],bought:{'喆':1,'漢':1,'奎':1}})],trips:[{at:1,arr:'早',items:{'a|漢':1}},{at:2,arr:'晚',items:{'a|喆':1,'a|奎':1}}],
+  orders:[O('c1',1,{items:['喆','漢','奎'].map(v=>({p:'a',v,q:1}))})],cfg:{batches:['早','晚'],slips:{N1,N2}}});
+assert.deepEqual([N1,N2].map(s=>{const m=T.slipMatch(s,T.slipCtx());return m.st+m.pk.map(p=>p.k)}),['diff賣貨便｜晚','ok賣貨便｜早']);
 // 姓名、門市只留在管理頁，不會帶到 public/
 assert.ok(!/slips/i.test(script('app/index.html').match(/function pubPkgs[\s\S]*?function loginView/)[0]));
 console.log('檢查通過');
