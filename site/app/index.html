@@ -145,8 +145,7 @@ ul.plain{list-style:none;margin:6px 0;padding:0}ul.plain li{padding:3px 0}
 .st{font-style:normal;font-size:12px;border-radius:99px;padding:2px 9px;white-space:nowrap;border:1.5px solid currentColor}
 .st-no{color:#B94A72;background:#FFEFF3}.st-shop{color:#8A5A12;background:#FFF5DA}.st-ok{color:#3D6DB5;background:#EAF1FF}.st-pk{color:#5B7F3A;background:#EEF6E6}.st-done{color:#6B7090;background:#F0F2F8}
 .st-dup{color:#7a5200;background:#ffe9a8;font-weight:700}.slc{font-size:14px;font-weight:500}
-#sltool .sts{flex:none;flex-direction:column;align-items:flex-end}.slnm{font-size:22px;font-weight:700;line-height:1.3}.slnm span{font-size:16px;font-weight:500;margin-left:10px}.slnm .dupst{background:#ffe9a8;color:#7a5200;border-radius:6px;padding:1px 8px}
-#sltool summary{cursor:pointer;min-height:44px;display:flex;align-items:center}#sltool>input{margin-top:6px;font-size:18px}
+.slnm{font-size:20px;font-weight:700;line-height:1.4;margin-top:6px}.slnm .mini,.slno .mini{margin-left:8px;min-height:32px;font-size:13px;font-weight:400;padding:0 10px}.slno{font-size:14px;color:var(--mute);margin-top:6px}.slnm span{font-size:16px;font-weight:500;margin-left:10px}.slnm .dupst{background:#ffe9a8;color:#7a5200;border-radius:6px;padding:1px 8px}
 #shoptool summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
 .shipln{margin:4px 0;font-size:14px;color:var(--ink)}
 .bt{font-style:normal;font-size:12px;margin-left:6px;border-radius:6px;padding:1px 6px;white-space:nowrap}
@@ -254,7 +253,7 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clea
 // 凍結：已結束的檔期只能看，不能改，也不做任何背景寫入
 const FZ=()=>!!(CAMP&&CAMP.frozen);let ALLOWW=false;
 // 凍結時還能按的（只看、複製、切換篩選），其他按鈕一律停用
-const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||ds.pkf||ds.slq||ds.pksall||ds.goto||ds.pks!=null||b.id==='pkcopy'||b.id==='pktrk'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.settle||ds.unsettle||ds.f||ds.fb!=null||ds.trk||['tripcopy','campnew','mcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
+const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||ds.pkf||ds.pksall||ds.goto||ds.pks!=null||b.id==='pkcopy'||b.id==='pktrk'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.settle||ds.unsettle||ds.f||ds.fb!=null||ds.trk||['tripcopy','campnew','mcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
 const fail=e=>{if(e&&e.code==='frozen'){toast('這一檔已凍結，要修改請先到「設定」解除凍結');return}console.error(e);if(e&&e.code==='resource-exhausted'){warnS('今天的免費額度用完了，改動暫時存不進去（台灣時間下午 4 點後恢復）');return}toast(e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'這個帳號沒有權限，請用指定的 Google 帳號登入':'儲存失敗，再試一次')};
 const prod=id=>products.find(p=>p.id===id);
 const norm=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
@@ -607,11 +606,11 @@ async function reqAct(kind,id,btn){
   toast('已成立訂單 @'+r.handle);
 }
 
-/* ---------- 貼紙對照：賣貨便貼紙上的姓名 → 這包要放什麼 ---------- */
+/* ---------- 包裹的收件資料：賣貨便貼紙上的姓名、門市，顯示在包貨頁每張卡片上 ---------- */
 // 存在 config/main.slips={訂單編號:{no,d 配送單編號,n 姓名（中間有遮罩）,s 門市,a 帳號,t 賣場寫的品項,m 買家備註,ed 手動改過的欄位}}，slipsAt＝上次匯入時間
 // 一張一鍵，兩個人同時改不同張不會互蓋。不放進 public/，追蹤頁和下單頁看不到。
 // 來源有兩種：網站上手動加／改；匯入賣貨便 Excel（只在瀏覽器裡解析）。匯入不會蓋掉手動改過的欄位。
-const SL={open:false,plan:null,q:'',err:'',ed:null,arm:false};
+const SL={plan:null,err:'',ed:null,arm:false};
 const SLF=[['n','貼紙姓名'],['s','門市'],['a','客人帳號'],['t','品項'],['d','配送單編號'],['m','備註']];
 const SLIPS=()=>Object.values(cfg.slips||{}).filter(x=>x&&x.no).sort((a,b)=>String(b.no).localeCompare(String(a.no)));
 async function unzipXlsx(buf){
@@ -677,25 +676,18 @@ function slipMatch(s,C){const B=C.by[s.a],u=slipUnits(s.t);if(!B)return{st:'none
   if(S.length>1){const su=S.flatMap(x=>slipUnits(x.t));for(const L of [...sl.map(p=>[p]),sl,all])if(L.length&&unitDiff(su,un(L)).ok)return R('split',L)}
   return R('diff',sl.length?sl:all,{d:unitDiff(u,un(sl.length?sl:all))})}
 const unitTxt=L=>{const m={};for(const x of L){const k=x.lb||x.name+(x.mem?' '+x.mem:'');m[k]=(m[k]||0)+1}return Object.entries(m).map(([k,n])=>k+' ×'+n).join('、')};
-function slipCard(s,C,dup){const M=slipMatch(s,C),sibs=(C.sib[s.a]||[]).length;
-  const tag={ok:'<em class="st st-ok">和網站一致</em>',split:`<em class="st st-shop">同一人 ${sibs} 張貼紙</em>`,diff:'<em class="st st-no">和網站不一樣</em>',none:'<em class="st st-no">這一檔沒有這個帳號</em>'}[M.st];
-  const site=M.pk.map(p=>`<ul class="lines">${p.L.map(l=>`<li class="got"><span>${esc(label({...l.it,q:l.n}))}</span>${bTag(l.a)}</li>`).join('')}</ul>`).join('');
-  const raw=`<ul class="lines"><li><span>${esc(s.t||'（賣場沒有寫品項）')}</span></li></ul>`;
-  const notes=[...new Set(M.pk.map(p=>p.o))].map(o=>`${o.avoid?`<p class="avoid">${ic('alert')}避開出貨時段：${esc(o.avoid)}</p>`:''}${o.tog?'<p class="note">客人要全部到齊再一起出</p>':''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}`).join('');
-  const d=M.d&&[M.d.more.length?'網站這一檔沒有：'+unitTxt(M.d.more):'',M.d.less.length?'賣貨便沒寫到：'+unitTxt(M.d.less):''].filter(Boolean).join('；');
-  return `<article class="slip s2"><div class="top"><div><div class="slnm">${esc(s.n)}<span${dup?' class="dupst"':''}>${esc(s.s)}</span></div><div class="muted">@${esc(s.a||'？')} · ${esc(s.no)}${s.d?' · 配送單 '+esc(s.d):''}${(s.ed||[]).length?' · 手動改過':''} <button class="mini" data-sled="${esc(s.no)}">修改</button></div></div><div class="sts">${dupTag(dup)}${tag}</div></div>
-  ${M.st==='ok'?site+`<p class="muted" style="margin:2px 0">賣貨便寫的：${esc(s.t)}</p>`:`<p class="muted" style="margin:8px 0 0">這張貼紙要放（照賣貨便寫的）</p>${raw}${site?`<p class="muted" style="margin:2px 0">${M.st==='split'?'兩張以上加起來，網站上是':'網站上這位客人的包裹'}</p>${site}`:''}`}
-  ${d?`<p class="avoid">${ic('alert')}${esc(d)}。可能是別檔的商品或後來改過單，包之前確認一下。</p>`:''}
-  ${M.wait.length?`<p class="note">還沒買到：${esc(M.wait.map(w=>label({...w.it,q:w.n})).join('、'))}</p>`:''}
-  ${s.m?`<p class="avoid">${ic('note')}買家備註：${esc(s.m)}</p>`:''}${notes}
-  ${M.pk.map(p=>`<div class="foot"><label style="display:flex;gap:8px;align-items:center;min-height:44px">${p.done?`<span class="muted">${esc(pkName(p.k))}：已出貨</span>`:`<input type="checkbox" style="width:22px;min-height:22px" data-ppk="${esc(p.o.id)}" data-k="${esc(p.k)}"${(p.o.ppk||{})[p.k]?' checked':''}> 已包好（${esc(pkName(p.k))}${M.st==='split'?'，每張都包完再勾':''}）`}</label></div>`).join('')}</article>`}
-function slipDupList(L){const D=slipDups(L),g={};for(const s of L)if(D(s.n))(g[s.n]??=[]).push(s);const e=Object.entries(g);
-  return e.length?`<div class="avoid"><b>同名的客人，包的時候要對門市</b><ul class="plain">${e.map(([n,x])=>`<li><button class="chip" data-slq="${esc(n)}">${esc(n)}</button> ${dupTag(D(n))} ${x.map(s=>esc(s.s)).filter((v,i,a)=>a.indexOf(v)===i).join('、')}</li>`).join('')}</ul></div>`:''}
-function slipResults(){const q=SL.q.trim(),L=SLIPS();if(!q)return `<p class="muted" style="margin:8px 0 0">共 ${L.length} 張貼紙。中間被遮住的字不用打，例如「陳*安」打「陳安」就可以。</p>${slipDupList(L)}`;
-  const nm=L.filter(s=>nameHit(q,s.n)),R=nm.length?nm:L.filter(s=>slipHit(q,s));if(!R.length)return '<p class="muted" style="margin:8px 0 0">找不到這個姓名。可能是新的單，可以在下面手動加一張。</p>';
-  const D=slipDups(L),cnt={};for(const s of L)cnt[s.n]=(cnt[s.n]||0)+1;const C=slipCtx(),dups=[...new Set(R.map(s=>s.n))].filter(n=>cnt[n]>1);
-  return `${dups.length?`<p class="avoid">${ic('alert')}${dups.map(n=>`「${esc(n)}」有 ${cnt[n]} 張`).join('、')}，請對貼紙上的門市；門市也一樣的，對編號。</p>`:''}
-  ${R.slice(0,30).map(s=>slipCard(s,C,D(s.n))).join('')}${R.length>30?`<p class="muted">還有 ${R.length-30} 張，多打一個字縮小範圍。</p>`:''}`}
+// 每個包裹對到哪幾張貼紙：{訂單id|包裹名:[[貼紙,比對結果]]}；對不到這一檔的放 none
+function slipIndex(){const C=slipCtx(),by={},none=[];
+  for(const s of SLIPS()){const M=slipMatch(s,C);if(!M.pk.length)none.push(s);for(const p of M.pk)(by[p.o.id+'|'+p.k]??=[]).push([s,M])}
+  return{by,none}}
+const slipLine=(s,k)=>`<div class="slnm">${esc(s.n)}<span${k?' class="dupst"':''}>${esc(s.s)}</span><button class="mini" data-sled="${esc(s.no)}">修改</button></div>`;
+// 卡片上的收件資料：一張貼紙只顯示姓名門市；同一人好幾張時（包括分在別包的），逐張列出要放什麼和編號
+function slipInfo(o,L,D){
+  if(!L.length)return SL.ed&&SL.ed.isNew&&SL.ed.card===o.id?slipForm():`<div class="slno">還沒有收件姓名 <button class="mini" data-slnew="${esc(o.id)}">填上</button></div>`;
+  return L.map(([s,M])=>{const d=M.d&&[M.d.more.length?'網站這一檔沒有：'+unitTxt(M.d.more):'',M.d.less.length?'賣貨便沒寫到：'+unitTxt(M.d.less):''].filter(Boolean).join('；');
+    return slipLine(s,D(s.n))+(SLIPS().filter(x=>x.a===s.a).length>1?`<div class="slc">這張放：${esc(s.t||'（沒寫品項）')}　<span class="muted">${esc(s.d||s.no)}</span></div>`:'')
+      +(d?`<p class="avoid">${ic('alert')}賣貨便寫的是「${esc(s.t)}」。${esc(d)}，包之前確認一下。</p>`:'')
+      +(s.m?`<p class="avoid">${ic('note')}買家備註：${esc(s.m)}</p>`:'')+(SL.ed&&SL.ed.no===s.no?slipForm():'')}).join('')}
 // 匯入＝合併：新的加進去、舊的更新（手動改過的欄位保留）、Excel 裡沒有的先留著；手動加的單等到正式單號進來就換掉
 function slipPlan(list){const old=cfg.slips||{},now=new Set(list.map(s=>s.no)),P={set:{},del:[],add:0,upd:0,kept:0,gone:[],rm:false};
   for(const s of list){const o=old[s.no],ed=(o&&o.ed)||[],x={...s};if(ed.length){for(const f of ed)x[f]=o[f];x.ed=ed;P.kept++}
@@ -708,40 +700,35 @@ function slipPlanHtml(){if(SL.err)return `<p class="avoid">${ic('alert')}${esc(S
   const keep=cfg.slips;cfg.slips=slipAfter(P);let rows;try{const C=slipCtx();rows=SLIPS().map(s=>[s,slipMatch(s,C)])}finally{if(keep)cfg.slips=keep;else delete cfg.slips}
   const by=st=>rows.filter(([,m])=>m.st===st),ch=P.add+P.upd+P.del.length+(P.rm?P.gone.length:0);
   const li=(t,L)=>L.length?`<details><summary>${t}：<b>${L.length}</b> 張</summary><ul class="plain">${L.map(([s,m])=>`<li>${esc(s.n)}（${esc(s.s)}）@${esc(s.a||'？')}：${esc(s.t)}${m.d?`<br><span class="muted">${esc([m.d.more.length?'網站沒有 '+unitTxt(m.d.more):'',m.d.less.length?'賣貨便沒寫 '+unitTxt(m.d.less):''].filter(Boolean).join('；'))}</span>`:''}</li>`).join('')}</ul></details>`:'';
-  return `<div class="shprev"><b>預覽：更新後共 ${rows.length} 張貼紙</b><p style="margin:4px 0">新增 ${P.add} 張、更新 ${P.upd} 張${P.kept?`；${P.kept} 張你手動改過，改過的欄位會保留`:''}${P.del.length?`；${P.del.length} 張手動加的換成正式訂單`:''}。和網站一致 <b>${by('ok').length}</b> 張。</p>
+  return `<div class="shprev"><b>預覽：更新後共 ${rows.length} 張收件資料</b><p style="margin:4px 0">新增 ${P.add} 張、更新 ${P.upd} 張${P.kept?`；${P.kept} 張你手動改過，改過的欄位會保留`:''}${P.del.length?`；${P.del.length} 張手動加的換成正式訂單`:''}。和網站一致 <b>${by('ok').length}</b> 張。</p>
   ${P.gone.length?`<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="slrm" style="width:22px;min-height:22px;flex:none"${P.rm?' checked':''}> 這份 Excel 沒有的 ${P.gone.length} 張也拿掉（可能取消或已寄出）</label><p class="muted shs">${P.gone.map(x=>esc(x.n+'・'+x.s)).join('、')}</p>`:''}
   ${li('內容和網站不一樣，要看一下',by('diff'))}${li('這一檔沒有這個帳號（可能是別檔的單）',by('none'))}${li('同一位客人分成幾張貼紙',by('split'))}
   <div class="row">${ch?'<button class="pri" id="slok">確定更新</button>':'<span class="muted" style="align-self:center">沒有要更新的。</span>'}<button id="slcancel">取消</button></div></div>`}
 // 手動加／改一張
-function slipForm(){const E=SL.ed;return `<div class="shprev form" id="slform"><b>${E.isNew?'手動加一張貼紙':'修改這張貼紙'}</b>
+function slipForm(){const E=SL.ed;return `<div class="shprev form" id="slform"><b>${E.isNew?'填收件資料':'修改收件資料'}</b>
   ${SLF.map(([k,t])=>`<label for="sle-${k}">${t}${k==='t'?'（一件寫一次，例如：手機支架喆 x1 滑鼠墊 x1）':''}</label>${k==='t'?`<textarea id="sle-t" data-sle="t" rows="2">${esc(E.v.t)}</textarea>`:`<input id="sle-${k}" data-sle="${k}" value="${esc(E.v[k])}" autocomplete="off"${k==='a'?' list="slacc"':''}>`}`).join('')}
   <datalist id="slacc">${[...new Set(orders.filter(o=>!o.personal&&o.status!=='取消').map(o=>o.customer))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
-  <div class="row"><button class="pri" id="slsave">儲存</button><button id="sledx">取消</button>${E.isNew?'':`<button class="danger" id="sldel">${SL.arm?'確定刪除？':'刪除這張'}</button>`}</div></div>`}
-function slipEdit(no){const o=no&&(cfg.slips||{})[no];if(no&&!o)return;SL.arm=false;SL.ed={no,isNew:!no,v:Object.fromEntries(SLF.map(([k])=>[k,o?o[k]||'':'']))};vPack();const f=$('#slform');if(f)f.scrollIntoView({block:'center'})}
+  <div class="row"><button class="pri" id="slsave">儲存</button><button id="sledx">取消</button>${E.isNew?'':`<button class="danger" id="sldel">${SL.arm?'確定刪除？':'刪除收件資料'}</button>`}</div></div>`}
+function slipEdit(no,oid){const o=no&&(cfg.slips||{})[no];if(no&&!o)return;SL.arm=false;const c=orders.find(x=>x.id===oid);SL.ed={no,isNew:!no,card:oid,v:Object.fromEntries(SLF.map(([k])=>[k,o?o[k]||'':k==='a'&&c?c.customer:'']))};vPack();const f=$('#slform');if(f)f.scrollIntoView({block:'center'})}
 async function slipSave(btn){const E=SL.ed,v=Object.fromEntries(SLF.map(([k])=>[k,String(E.v[k]||'').trim()]));v.a=norm(v.a);if(!v.n||!v.a)return toast('姓名和客人帳號要填');
   const o=(cfg.slips||{})[E.no];if(!E.isNew&&!o)return toast('這張已經被刪掉了');
   const no=E.isNew?'手動-'+rid().slice(0,6):E.no,ed=o&&!o.man?[...new Set([...(o.ed||[]),...SLF.map(f=>f[0]).filter(k=>v[k]!==(o[k]||''))])]:[],x={...(o||{no,man:true}),...v,...(ed.length?{ed}:{})};
   btn.disabled=true;try{await db.doc('config/main').update({slips:{[no]:x}});cfg.slips={...(cfg.slips||{}),[no]:x};SL.ed=null;toast('已儲存');vPack()}catch(er){fail(er);btn.disabled=false}}
 async function slipDel(){if(!SL.arm){SL.arm=true;return vPack()}const no=SL.ed.no;SL.arm=false;
-  try{await db.doc('config/main').update({slips:{[no]:db.del()}});if(cfg.slips)delete cfg.slips[no];SL.ed=null;toast('已刪除這張貼紙');vPack()}catch(er){fail(er)}}
-function slipTool(){const n=SLIPS().length;
-  return `<section class="set" id="sltool"><h3 class="sh">${ic('search')}貼紙對照</h3><p class="muted shs">看著貼紙打姓名，就會出現那包要放什麼。</p>
-  ${n?`<input id="slq" type="search" autocomplete="off" placeholder="貼紙上的姓名、門市或編號" value="${esc(SL.q)}" aria-label="用貼紙上的姓名找包裹"><div id="slres">${slipResults()}</div>`:''}
-  ${SL.ed?slipForm():'<div class="row" style="margin:12px 0 0"><button id="slnew">＋ 手動加一張</button></div>'}
-  <details id="slimp"${SL.open?' open':''}><summary class="muted">用 Excel 一次更新很多張${cfg.slipsAt?`（上次 ${new Date(cfg.slipsAt).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}）`:''}</summary>
-  <p class="muted shs">選賣貨便匯出的訂單 Excel，會先預覽。只加新的、更新有變的；你手動改過的欄位、已包好和已出貨的勾選都會保留。</p>
-  <input id="slfile" type="file" accept=".xlsx" aria-label="選賣貨便訂單 Excel">${slipPlanHtml()}</details></section>`}
-async function slipFile(f){if(!f)return;SL.plan=null;SL.err='';SL.open=true;
+  try{await db.doc('config/main').update({slips:{[no]:db.del()}});if(cfg.slips)delete cfg.slips[no];SL.ed=null;toast('已刪除收件資料');vPack()}catch(er){fail(er)}}
+function slipImport(){return `<h3 class="sh" style="margin-top:12px">更新收件姓名、門市</h3><p class="muted shs">單子很多時，選賣貨便匯出的訂單 Excel 一次更新${cfg.slipsAt?`（上次 ${new Date(cfg.slipsAt).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}）`:''}。會先預覽，手動改過的欄位會保留。</p>
+  <input id="slfile" type="file" accept=".xlsx" aria-label="選賣貨便訂單 Excel">${slipPlanHtml()}`}
+async function slipFile(f){if(!f)return;SL.plan=null;SL.err='';SHT.open=true;
   try{if(typeof DecompressionStream==='undefined')throw new Error('這個瀏覽器太舊，讀不了 Excel，請更新或換一個瀏覽器');SL.plan=slipPlan(parseSlips(await readXlsx(await f.arrayBuffer())))}catch(e){console.error(e);SL.err=/[\u4e00-\u9fff]/.test(e.message)?e.message:'這個檔案讀不出來，請確認是賣貨便匯出的 .xlsx'}
   if(view==='pack')vPack()}
 async function slipCommit(btn){const P=SL.plan;if(!P)return;btn.disabled=true;btn.textContent='寫入中…';const at=Date.now(),del=[...P.del,...(P.rm?P.gone.map(x=>x.no):[])],up={...P.set};for(const n of del)up[n]=db.del();
-  try{await db.doc('config/main').update({slips:up,slipsAt:at});cfg.slips=slipAfter(P);cfg.slipsAt=at;SL.plan=null;SL.open=false;toast('貼紙資料已更新');vPack()}catch(er){fail(er);btn.disabled=false;btn.textContent='再試一次'}}
+  try{await db.doc('config/main').update({slips:up,slipsAt:at});cfg.slips=slipAfter(P);cfg.slipsAt=at;SL.plan=null;toast('收件資料已更新');vPack()}catch(er){fail(er);btn.disabled=false;btn.textContent='再試一次'}}
 
 /* ---------- 包貨 ---------- */
 let pkSel='',pkShown=[],pkShownO=[],pkAll=false;
 let pkF='all',pkQ='';
 const oText=o=>norm([o.customer,o.note,o.avoid,(o.items||[]).map(label).join(' ')].join(' '));
-const PKF=[['all','還沒出貨'],['noshop','沒放賣場',1],['unchk','待對帳',1],['ok','已對帳',1],['unpk','還沒包'],['pk','已包好'],['shipped','已出貨'],['avoid','有避開時段']];
+const PKF=[['all','還沒出貨'],['noshop','沒放賣場',1],['unchk','待對帳',1],['ok','已對帳',1],['unpk','還沒包'],['pk','已包好'],['shipped','已出貨'],['avoid','有避開時段'],['dup','同名',1]];
 function vPack(){
   const A=alloc(),BA=batchAlloc(A),P={},per={};
   for(const o of orders){if(!FIRM.has(o.status))continue;const X=orderPkgs(o,A,BA);per[o.id]=X;
@@ -754,21 +741,23 @@ function vPack(){
   const shownKeys=keys.includes(pkSel)?keys:[...keys,pkSel].sort(pkSort);
   const slSel=pkSel.startsWith('賣貨便｜');
   if(!slSel&&PKF.find(f=>f[0]===pkF)?.[2])pkF='all';
+  const SX=slipIndex(),SD=slipDups(),slOf=(o,k)=>SX.by[o.id+'|'+k]||[],dupN=o=>Math.max(0,...slOf(o,pkSel).map(([s])=>SD(s.n)));
   const sh=o=>(o.shop||{})[pkSel],ok=o=>!!(o.shopok||{})[pkSel],pkd=o=>!!(o.ppk||{})[pkSel];
   const T={all:o=>!shipped(o,pkSel),noshop:o=>!shipped(o,pkSel)&&!o.personal&&!sh(o),unchk:o=>!shipped(o,pkSel)&&!!sh(o)&&!ok(o),ok:o=>!shipped(o,pkSel)&&ok(o),
-    unpk:o=>!shipped(o,pkSel)&&!pkd(o),pk:o=>!shipped(o,pkSel)&&pkd(o),shipped:o=>shipped(o,pkSel),avoid:o=>!shipped(o,pkSel)&&!!o.avoid};
-  const nq=norm(pkQ),hit=o=>!nq||oText(o).includes(nq);
-  const all=P[pkSel].filter(hit).sort((a,b)=>(VIP(a)-VIP(b))||((a.seq||0)-(b.seq||0)));
-  const elsewhere=nq?allKeys.filter(k=>k!==pkSel&&P[k].some(hit)).map(k=>[k,P[k].filter(hit).length]):[];
+    unpk:o=>!shipped(o,pkSel)&&!pkd(o),pk:o=>!shipped(o,pkSel)&&pkd(o),shipped:o=>shipped(o,pkSel),avoid:o=>!shipped(o,pkSel)&&!!o.avoid,dup:o=>!shipped(o,pkSel)&&dupN(o)>0};
+  const nq=norm(pkQ),hit=(o,k=pkSel)=>!nq||oText(o).includes(nq)||slOf(o,k).some(([s])=>slipHit(pkQ,s));
+  const orph=nq?SX.none.filter(s=>slipHit(pkQ,s)):[];
+  const all=P[pkSel].filter(o=>hit(o)).sort((a,b)=>(VIP(a)-VIP(b))||((a.seq||0)-(b.seq||0)));
+  const elsewhere=nq?allKeys.filter(k=>k!==pkSel&&P[k].some(o=>hit(o,k))).map(k=>[k,P[k].filter(o=>hit(o,k)).length]):[];
   const list=all.filter(T[pkF]);
   const tot={};for(const o of list)for(const l of per[o.id].pk[pkSel]){const k=label({...l.it,q:1})+'\u0000'+l.a;tot[k]=(tot[k]||0)+l.n}
   const pick=Object.entries(tot).sort((x,y)=>x[0].localeCompare(y[0])).map(([k,n])=>{const[lb,a]=k.split('\u0000');return `<li><span>${esc(lb)} ×${n}</span>${bTag(a)}</li>`}).join('');
   const nItems=Object.values(tot).reduce((a,b)=>a+b,0);
   const fchips=PKF.filter(f=>!f[2]||slSel).map(([id,lb])=>{const n=all.filter(T[id]).length;return `<button class="chip fchip${id===pkF?' on':''}" data-pkf="${id}">${esc(lb)} <b>${n}</b></button>`}).join('');
-  const SD=slipDups(),SB={};for(const s of SLIPS())(SB[s.a]??=[]).push(s);
   const card=o=>{const X=per[o.id],L=X.pk[pkSel],others=Object.keys(X.pk).filter(k=>k!==pkSel).sort(pkSort),done=shipped(o,pkSel);
-    const sls=slSel?SB[norm(o.customer)]||[]:[],badges=[dupTag(Math.max(0,...sls.map(s=>SD(s.n)))),slSel&&!o.personal?(sh(o)?(ok(o)?'<em class="st st-ok">已對帳</em>':`<em class="st st-shop">${esc((shopById(sh(o))||{}).name||'賣場')}</em>`):'<em class="st st-no">沒放賣場</em>'):'',done?'<em class="st st-done">已出貨</em>':pkd(o)?'<em class="st st-pk">已包好</em>':''].join('');
-    return `<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><a class="cust golink" href="#orders" data-goto="${esc(o.id)}" title="到訂單頁看這張單">@${esc(o.customer)} ${ic('link')}</a><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.personal?' · 自用':o.status==='已確認'?' · 還沒收款':''}</div>${sls.length?`<div class="slc">貼紙：${sls.map(s=>esc(s.n+'・'+s.s)).filter((v,i,a)=>a.indexOf(v)===i).join('、')}</div>`:''}</div><div class="sts">${badges}</div></div>
+    const sls=slOf(o,pkSel),badges=[dupTag(dupN(o)),slSel&&!o.personal?(sh(o)?(ok(o)?'<em class="st st-ok">已對帳</em>':`<em class="st st-shop">${esc((shopById(sh(o))||{}).name||'賣場')}</em>`):'<em class="st st-no">沒放賣場</em>'):'',done?'<em class="st st-done">已出貨</em>':pkd(o)?'<em class="st st-pk">已包好</em>':''].join('');
+    return `<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><a class="cust golink" href="#orders" data-goto="${esc(o.id)}" title="到訂單頁看這張單">@${esc(o.customer)} ${ic('link')}</a><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.personal?' · 自用':o.status==='已確認'?' · 還沒收款':''}</div></div><div class="sts">${badges}</div></div>
+    ${(slSel||sls.length)&&!o.personal?slipInfo(o,sls,SD):''}
     <ul class="lines">${L.map(l=>`<li class="got"><span>${esc(label({...l.it,q:l.n}))}</span>${l.sw?swTag(l.sw):''}${bTag(l.a)}</li>`).join('')}${X.wait.map(w=>`<li class="fail"><span>${esc(label({...w.it,q:w.n}))}</span><em>還沒買到</em></li>`).join('')}</ul>
     ${others.length?`<p class="muted" style="margin:2px 0">這張單還有：${others.map(k=>`${pkIcon(k)} ${esc(pkName(k))} ${X.pk[k].reduce((a,l)=>a+l.n,0)} 件${(o.pdone||{})[k]?'（已出）':''}`).join('、')}</p>`:''}
     ${o.avoid?`<p class="avoid">${ic('alert')}避開出貨時段：${esc(o.avoid)}</p>`:''}
@@ -776,12 +765,13 @@ function vPack(){
     ${slSel&&!done?`<div class="shoprow">${SHOPS().length?`<label>賣場 <select class="mini" data-pshop="${esc(o.id)}" data-k="${esc(pkSel)}"><option value="">不放連結</option>${SHOPS().map(s=>`<option value="${esc(s.id)}"${sh(o)===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}${sh(o)&&!shopById(sh(o))?'<option selected value="'+esc(sh(o))+'">（已刪除的賣場）</option>':''}</select></label>${sh(o)?`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:20px;min-height:20px" data-pok="${esc(o.id)}" data-k="${esc(pkSel)}"${ok(o)?' checked':''}> 已對帳（客人按鈕反灰）</label>`:''}`:'<span class="muted">到「設定 → 出貨」加賣貨便賣場後，這裡可以選</span>'}</div>`:''}
     ${done?'':`<div class="foot"><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" style="width:22px;min-height:22px" data-ppk="${esc(o.id)}" data-k="${esc(pkSel)}"${pkd(o)?' checked':''}> 這包已包好</label><button data-pdone="${esc(o.id)}" data-k="${esc(pkSel)}">這包已出貨</button></div>`}</article>`};
   pkShown=list.map(o=>o.customer);pkShownO=list;
-  V.innerHTML=`${slipTool()}<div class="chips" style="margin:14px 0 4px;flex-wrap:wrap">${shownKeys.map(k=>`<button class="chip${k===pkSel?' on':''}" data-pks="${esc(k)}">${pkIcon(k)} ${esc(pkName(k))} ${P[k].filter(o=>!shipped(o,k)).length}</button>`).join('')}${allKeys.length>shownKeys.length?`<button class="chip" data-pksall="1">已出完的包裹…</button>`:''}</div>
+  V.innerHTML=`<div class="chips" style="margin:14px 0 4px;flex-wrap:wrap">${shownKeys.map(k=>`<button class="chip${k===pkSel?' on':''}" data-pks="${esc(k)}">${pkIcon(k)} ${esc(pkName(k))} ${P[k].filter(o=>!shipped(o,k)).length}</button>`).join('')}${allKeys.length>shownKeys.length?`<button class="chip" data-pksall="1">已出完的包裹…</button>`:''}</div>
   <p class="muted">一張單會照出貨方式和到貨批次拆成幾包。到貨批次在「採購 → 採買紀錄」每一趟下面設定。</p>
   ${pkAll?`<div class="chips" style="flex-wrap:wrap;margin:0 0 6px">${allKeys.filter(k=>!shownKeys.includes(k)).map(k=>`<button class="chip" data-pks="${esc(k)}">${pkIcon(k)} ${esc(pkName(k))}（已出完）</button>`).join('')}</div>`:''}
   ${shopTool()}${swapTool(A,BA)}
-  <div class="tools" style="margin:10px 0 0"><input id="pkq" type="search" placeholder="搜尋帳號、商品、成員、備註" value="${esc(pkQ)}" aria-label="搜尋包裹裡的訂單"></div>
+  <div class="tools" style="margin:10px 0 0"><input id="pkq" type="search" placeholder="搜尋貼紙姓名、門市、帳號、商品、備註" value="${esc(pkQ)}" aria-label="搜尋包裹裡的訂單"></div>
   ${nq?`<p class="muted" style="margin:6px 0">這一包找到 ${all.length} 張單${elsewhere.length?'；其他包裹也有：'+elsewhere.map(([k,n])=>`<button class="chip" data-pks="${esc(k)}">${pkIcon(k)} ${esc(pkName(k))} ${n}</button>`).join(' '):''}</p>`:''}
+  ${orph.length?`<div class="avoid">${ic('alert')}這幾張貼紙的帳號不在這一檔，可能是別檔的單：${orph.map(s=>`${slipLine(s,0)}<div class="slc">@${esc(s.a||'？')}：${esc(s.t)}</div>${SL.ed&&SL.ed.no===s.no?slipForm():''}`).join('')}</div>`:''}
   <div class="fbar"><span class="muted">篩選</span><div class="chips" style="flex-wrap:wrap">${fchips}</div></div>
   <section class="prod"><div class="ph"><b>${pkIcon(pkSel)} ${esc(pkName(pkSel))}・${esc(PKF.find(f=>f[0]===pkF)[1])}</b><span class="muted">${list.length} 人・${nItems} 件${list.length?' <button class="mini" id="pkcopy">複製帳號</button> <button class="mini" id="pktrk">複製帳號＋追蹤連結</button>':''}</span></div>${list.length?`<ul class="lines" style="padding:8px 14px 12px">${pick}</ul>`:'<p class="muted" style="padding:0 14px 10px;margin:0">這個分類沒有人</p>'}</section>
   ${list.map(card).join('')}<div style="height:30px"></div>`;
@@ -838,14 +828,16 @@ function planHtml(P){if(!P)return'';const n=Object.keys(P.set).length,iss=P.issu
   const btn=n?`<div class="row"><button class="pri" id="shok">確定寫入（${n} 張單）</button><button id="shcancel">取消</button></div>`:'<p class="muted">沒有要寫入的。</p>';
   if(P.kind==='imp')return `<div class="shprev"><b>預覽：${Object.values(P.groups).reduce((a,l)=>a+l.length,0)} 位</b><ul class="plain">${Object.entries(P.groups).sort((a,b)=>b[1].length-a[1].length).map(([g,l])=>`<li><details><summary>${esc(g)}：<b>${l.length}</b> 位</summary><p class="muted">${l.map(esc).join('、')}</p></details></li>`).join('')}</ul>${iss}${P.miss.length?`<p class="muted">有賣貨便包裹、但不在清單裡（不會動）：${P.miss.length} 位　${P.miss.map(esc).join('、')}</p>`:''}${btn}</div>`;
   return `<div class="shprev"><b>預覽：${esc((shopById(P.sid)||{}).name||'')}</b><p>會反灰 <b>${P.ok.length}</b> 位${P.already.length?`，已經反灰 ${P.already.length} 位`:''}</p>${iss}${P.left.length?`<details><summary class="muted">這個賣場還沒對到的：${P.left.length} 位</summary><p class="muted">${P.left.map(esc).join('、')}</p></details>`:''}${btn}</div>`}
-function shopTool(){if(!SHOPS().length)return'';
-  return `<details class="set" id="shoptool"${SHT.open?' open':''}><summary><b>${ic('box')}賣場對應・對帳</b></summary>
+function shopTool(){
+  return `<details class="set" id="shoptool"${SHT.open?' open':''}><summary><b>${ic('box')}賣場對應・對帳・收件資料</b></summary>
+  ${slipImport()}${SHOPS().length?shopForms():''}</details>`}
+function shopForms(){return `
   <h3 class="sh" style="margin-top:12px">匯入上架清單</h3><p class="muted shs">一行一位：帳號、賣場，要分批的再加批次。例如<br>mandy__0829 賣場 1<br>ssiinn9 賣場 1 12 月<br>ssiinn9 賣場 2 1 月</p>
   <textarea id="shimp" rows="4" placeholder="貼上清單">${esc(SHT.imp)}</textarea><div class="row"><button id="shimpgo">預覽對應</button></div>
   <h3 class="sh">對帳（客人按鈕反灰）</h3><p class="muted shs">先選賣場，再貼上已經在那個賣場下單的帳號，一行一個。</p>
   <select id="shrecs"><option value="">選賣場</option>${SHOPS().map(s=>`<option value="${esc(s.id)}"${SHT.recShop===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}</select>
   <textarea id="shrec" rows="4" placeholder="貼上帳號" style="margin-top:8px">${esc(SHT.rec)}</textarea><div class="row"><button id="shrecgo">預覽對帳</button></div>
-  ${planHtml(SHT.plan)}</details>`}
+  ${planHtml(SHT.plan)}`}
 const SW={open:false,k:'',from:'',to:'',arm:''};
 function swapCands(BA){const by={};
   for(const o of orders){if(!FIRM.has(o.status))continue;(o.items||[]).forEach((it,i)=>{for(const sg of BA[o.id+'|'+i]||[])if(sg.n>0)((by[itKey(it)]??={})[o.id]??=new Set()).add(sg.a)})}
@@ -934,8 +926,10 @@ function go(){const h=location.hash.slice(1);if(!CAMP)return;view=['buy','orders
 const APP_VER='__VER__';
 // 有新版就自動更新（沒有未存的改動、也沒在輸入時），避免舊版分頁一直開著
 setInterval(async()=>{try{const v=(await (await fetch('/app/version.txt',{cache:'no-store'})).text()).trim();if(v&&v!==APP_VER&&APP_VER!=='__VER__'){const busy=pendN>0||draft||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(!busy)location.reload();else warnS('網站有新版本，存好後請重新整理頁面')}}catch(e){}},300000);
-document.addEventListener('input',e=>{if(e.target.dataset.sle&&SL.ed){SL.ed.v[e.target.dataset.sle]=e.target.value;return}if(e.target.id==='slq'){SL.q=e.target.value;$('#slres').innerHTML=slipResults();return}if(e.target.id==='pkq'){pkQ=e.target.value;const c=e.target.selectionStart;vPack();const n=$('#pkq');if(n){n.focus();try{n.setSelectionRange(c,c)}catch(x){}}return}if(view==='setup'&&V.contains(e.target))setDirty=true;if(e.target.id==='shimp')SHT.imp=e.target.value;if(e.target.id==='shrec')SHT.rec=e.target.value});
-document.addEventListener('toggle',e=>{if(e.target.id==='shoptool')SHT.open=e.target.open;if(e.target.id==='slimp')SL.open=e.target.open},true);
+document.addEventListener('input',e=>{if(e.target.dataset.sle&&SL.ed){SL.ed.v[e.target.dataset.sle]=e.target.value;return}if(e.target.id==='pkq'){if(e.isComposing)return;pkQ=e.target.value;const c=e.target.selectionStart;vPack();const n=$('#pkq');if(n){n.focus();try{n.setSelectionRange(c,c)}catch(x){}}return}if(view==='setup'&&V.contains(e.target))setDirty=true;if(e.target.id==='shimp')SHT.imp=e.target.value;if(e.target.id==='shrec')SHT.rec=e.target.value});
+// 注音選字時不重畫，選完字再搜尋
+document.addEventListener('compositionend',e=>{if(e.target.id==='pkq'){const t=e.target;setTimeout(()=>{if(t.isConnected&&t.value!==pkQ)t.dispatchEvent(new Event('input',{bubbles:true}))})}});
+document.addEventListener('toggle',e=>{if(e.target.id==='shoptool')SHT.open=e.target.open;},true);
 addEventListener('beforeunload',e=>{if(pendN>0){e.preventDefault();e.returnValue=''}});
 addEventListener('hashchange',()=>{go();scrollTo(0,0)});
 let first=true;
@@ -947,7 +941,7 @@ function onData(){
   $('#ttl').textContent=cfg.title||'代購訂單';
   if(view==='new'){dupCheck();return}if(view==='setup'){const ae=document.activeElement;if(!setDirty&&!(ae&&V.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))render();return}
   if(view==='orders'&&$('#olist')){oList();return}
-  if(view==='pack'){const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#slform'))return;if(ae&&ae.id==='slq'){$('#slres').innerHTML=slipResults();return}if(ae&&ae.closest&&ae.closest('#shoptool')&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return}
+  if(view==='pack'){const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#slform'))return;if(ae&&ae.id==='pkq'&&ae.value!==pkQ)return;if(ae&&ae.closest&&ae.closest('#shoptool')&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return}
   render();
 }
 document.addEventListener('click',async e=>{
@@ -971,8 +965,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='shrecgo'){SHT.plan=planRec(SHT.rec,SHT.recShop);return vPack()}
   if(b.id==='shcancel'){SHT.plan=null;return vPack()}
   if(b.id==='shok')return shopCommit(b);
-  if(b.id==='slnew')return slipEdit('');if(ds.sled)return slipEdit(ds.sled);if(b.id==='slsave')return slipSave(b);if(b.id==='sldel')return slipDel();if(b.id==='sledx'){SL.ed=null;return vPack()}
-  if(ds.slq){SL.q=ds.slq;$('#slq').value=SL.q;$('#slres').innerHTML=slipResults();return}
+  if(ds.slnew)return slipEdit('',ds.slnew);if(ds.sled)return slipEdit(ds.sled);if(b.id==='slsave')return slipSave(b);if(b.id==='sldel')return slipDel();if(b.id==='sledx'){SL.ed=null;return vPack()}
   if(b.id==='slok')return slipCommit(b);
   if(b.id==='slcancel'){SL.plan=null;return vPack()}
   if(ds.goto){e.preventDefault();q='';fst='all';fbuy='';GOTO=ds.goto;if(view==='orders')oList();else location.hash='#orders';return}
