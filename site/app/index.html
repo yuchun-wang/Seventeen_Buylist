@@ -677,6 +677,8 @@ function slipMatch(s,C){const B=C.by[s.a],u=slipUnits(s.t);if(!B)return{st:'none
   for(const L of [sl,all])if(L.length&&unitDiff(u,un(L)).ok)return R('ok',L);
   const S=C.sib[s.a]||[s];
   if(S.length>1){const su=S.flatMap(x=>slipUnits(x.t));for(const L of [...sl.map(p=>[p]),sl,all])if(L.length&&unitDiff(su,un(L)).ok)return R('split',L)}
+  // 貼紙上的都在某一包裡、只是那包還多了別的：就放在那一包，不要出現在別包的卡片上
+  if(u.length){const f=sl.map(p=>({p,d:unitDiff(u,p.u)})).filter(x=>!x.d.more.length).sort((a,b)=>a.p.done-b.p.done||a.d.less.length-b.d.less.length)[0];if(f)return R('diff',[f.p],{d:f.d})}
   return R('diff',sl.length?sl:all,{d:unitDiff(u,un(sl.length?sl:all))})}
 const unitTxt=L=>{const m={};for(const x of L){const k=x.lb||x.name+(x.mem?' '+x.mem:'');m[k]=(m[k]||0)+1}return Object.entries(m).map(([k,n])=>k+' ×'+n).join('、')};
 // 每個包裹對到哪幾張貼紙：{訂單id|包裹名:[[貼紙,比對結果]]}；對不到這一檔的放 none
