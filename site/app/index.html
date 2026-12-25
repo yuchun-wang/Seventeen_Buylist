@@ -144,7 +144,8 @@ ul.plain{list-style:none;margin:6px 0;padding:0}ul.plain li{padding:3px 0}
 .sts{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
 .st{font-style:normal;font-size:12px;border-radius:99px;padding:2px 9px;white-space:nowrap;border:1.5px solid currentColor}
 .st-no{color:#B94A72;background:#FFEFF3}.st-shop{color:#8A5A12;background:#FFF5DA}.st-ok{color:#3D6DB5;background:#EAF1FF}.st-pk{color:#5B7F3A;background:#EEF6E6}.st-done{color:#6B7090;background:#F0F2F8}
-#sltool .sts{flex:none}.slnm{font-size:22px;font-weight:700;line-height:1.3}.slnm span{font-size:16px;font-weight:500;margin-left:10px}.slnm .dupst{background:#ffe9a8;color:#7a5200;border-radius:6px;padding:1px 8px}
+.st-dup{color:#7a5200;background:#ffe9a8;font-weight:700}.slc{font-size:14px;font-weight:500}
+#sltool .sts{flex:none;flex-direction:column;align-items:flex-end}.slnm{font-size:22px;font-weight:700;line-height:1.3}.slnm span{font-size:16px;font-weight:500;margin-left:10px}.slnm .dupst{background:#ffe9a8;color:#7a5200;border-radius:6px;padding:1px 8px}
 #sltool summary{cursor:pointer;min-height:44px;display:flex;align-items:center}#sltool>input{margin-top:6px;font-size:18px}
 #shoptool summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
 .shipln{margin:4px 0;font-size:14px;color:var(--ink)}
@@ -253,7 +254,7 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clea
 // 凍結：已結束的檔期只能看，不能改，也不做任何背景寫入
 const FZ=()=>!!(CAMP&&CAMP.frozen);let ALLOWW=false;
 // 凍結時還能按的（只看、複製、切換篩選），其他按鈕一律停用
-const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||ds.pkf||ds.pksall||ds.goto||ds.pks!=null||b.id==='pkcopy'||b.id==='pktrk'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.settle||ds.unsettle||ds.f||ds.fb!=null||ds.trk||['tripcopy','campnew','mcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
+const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||ds.pkf||ds.slq||ds.pksall||ds.goto||ds.pks!=null||b.id==='pkcopy'||b.id==='pktrk'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.settle||ds.unsettle||ds.f||ds.fb!=null||ds.trk||['tripcopy','campnew','mcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
 const fail=e=>{if(e&&e.code==='frozen'){toast('這一檔已凍結，要修改請先到「設定」解除凍結');return}console.error(e);if(e&&e.code==='resource-exhausted'){warnS('今天的免費額度用完了，改動暫時存不進去（台灣時間下午 4 點後恢復）');return}toast(e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'這個帳號沒有權限，請用指定的 Google 帳號登入':'儲存失敗，再試一次')};
 const prod=id=>products.find(p=>p.id===id);
 const norm=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
@@ -644,6 +645,9 @@ const MASK=/[*＊○〇●]/,slN=s=>String(s||'').replace(/\s/g,'').replace(/温
 function nameHit(q,n){q=slN(q);n=slN(n);if(!q||!n)return false;if(n.includes(q))return true;const Q=[...q],N=[...n];
   if(Q.length<2||!MASK.test(n)||(!MASK.test(q)&&/^[\x00-\x7f]+$/.test(q)!==/^[\x00-\x7f]+$/.test(n)))return false;
   const same=(a,b)=>a===b||MASK.test(a)||MASK.test(b);return same(Q[0],N[0])&&same(Q[Q.length-1],N[N.length-1])}
+// 同名記號：同一檔裡不同客人、貼紙姓名一樣（同一人分兩張不算同名）
+function slipDups(L=SLIPS()){const m={};for(const s of L)(m[slN(s.n)]??=new Set()).add(s.a||s.no);return n=>{const x=m[slN(n)];return x&&x.size>1?x.size:0}}
+const dupTag=k=>k?`<em class="st st-dup">同名 ${k} 人</em>`:'';
 const slipHit=(q,s)=>nameHit(q,s.n)||[s.s,s.a,s.no,s.d].some(x=>slN(x).includes(slN(q).replace(/^@/,'')));
 // 「手機支架喆 x1 俊 x1」→ 一件一件；沒寫商品名稱的沿用前一個
 const memFix=s=>String(s||'').replace(/哲/g,'喆').replace(/寬/g,'寛');
@@ -677,17 +681,19 @@ function slipCard(s,C,dup){const M=slipMatch(s,C),sibs=(C.sib[s.a]||[]).length;
   const raw=`<ul class="lines"><li><span>${esc(s.t||'（賣場沒有寫品項）')}</span></li></ul>`;
   const notes=[...new Set(M.pk.map(p=>p.o))].map(o=>`${o.avoid?`<p class="avoid">${ic('alert')}避開出貨時段：${esc(o.avoid)}</p>`:''}${o.tog?'<p class="note">客人要全部到齊再一起出</p>':''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}`).join('');
   const d=M.d&&[M.d.more.length?'網站這一檔沒有：'+unitTxt(M.d.more):'',M.d.less.length?'賣貨便沒寫到：'+unitTxt(M.d.less):''].filter(Boolean).join('；');
-  return `<article class="slip s2"><div class="top"><div><div class="slnm">${esc(s.n)}<span${dup?' class="dupst"':''}>${esc(s.s)}</span></div><div class="muted">@${esc(s.a||'？')} · ${esc(s.no)}${s.d?' · 配送單 '+esc(s.d):''}</div></div><div class="sts">${tag}</div></div>
+  return `<article class="slip s2"><div class="top"><div><div class="slnm">${esc(s.n)}<span${dup?' class="dupst"':''}>${esc(s.s)}</span></div><div class="muted">@${esc(s.a||'？')} · ${esc(s.no)}${s.d?' · 配送單 '+esc(s.d):''}</div></div><div class="sts">${dupTag(dup)}${tag}</div></div>
   ${M.st==='ok'?site+`<p class="muted" style="margin:2px 0">賣貨便寫的：${esc(s.t)}</p>`:`<p class="muted" style="margin:8px 0 0">這張貼紙要放（照賣貨便寫的）</p>${raw}${site?`<p class="muted" style="margin:2px 0">${M.st==='split'?'兩張以上加起來，網站上是':'網站上這位客人的包裹'}</p>${site}`:''}`}
   ${d?`<p class="avoid">${ic('alert')}${esc(d)}。可能是別檔的商品或後來改過單，包之前確認一下。</p>`:''}
   ${M.wait.length?`<p class="note">還沒買到：${esc(M.wait.map(w=>label({...w.it,q:w.n})).join('、'))}</p>`:''}
   ${s.m?`<p class="avoid">${ic('note')}買家備註：${esc(s.m)}</p>`:''}${notes}
   ${M.pk.map(p=>`<div class="foot"><label style="display:flex;gap:8px;align-items:center;min-height:44px">${p.done?`<span class="muted">${esc(pkName(p.k))}：已出貨</span>`:`<input type="checkbox" style="width:22px;min-height:22px" data-ppk="${esc(p.o.id)}" data-k="${esc(p.k)}"${(p.o.ppk||{})[p.k]?' checked':''}> 已包好（${esc(pkName(p.k))}${M.st==='split'?'，每張都包完再勾':''}）`}</label></div>`).join('')}</article>`}
-function slipResults(){const q=SL.q.trim(),L=SLIPS();if(!q)return `<p class="muted" style="margin:8px 0 0">共 ${L.length} 張貼紙。中間被遮住的字不用打，例如「陳*安」打「陳安」就可以。</p>`;
+function slipDupList(L){const D=slipDups(L),g={};for(const s of L)if(D(s.n))(g[s.n]??=[]).push(s);const e=Object.entries(g);
+  return e.length?`<div class="avoid"><b>同名的客人，包的時候要對門市</b><ul class="plain">${e.map(([n,x])=>`<li><button class="chip" data-slq="${esc(n)}">${esc(n)}</button> ${dupTag(D(n))} ${x.map(s=>esc(s.s)).filter((v,i,a)=>a.indexOf(v)===i).join('、')}</li>`).join('')}</ul></div>`:''}
+function slipResults(){const q=SL.q.trim(),L=SLIPS();if(!q)return `<p class="muted" style="margin:8px 0 0">共 ${L.length} 張貼紙。中間被遮住的字不用打，例如「陳*安」打「陳安」就可以。</p>${slipDupList(L)}`;
   const nm=L.filter(s=>nameHit(q,s.n)),R=nm.length?nm:L.filter(s=>slipHit(q,s));if(!R.length)return '<p class="muted" style="margin:8px 0 0">找不到這個姓名。可能是匯入之後才下的單，重新匯出 Excel 再匯入一次。</p>';
-  const cnt={};for(const s of L)cnt[s.n]=(cnt[s.n]||0)+1;const C=slipCtx(),dups=[...new Set(R.map(s=>s.n))].filter(n=>cnt[n]>1);
+  const D=slipDups(L),cnt={};for(const s of L)cnt[s.n]=(cnt[s.n]||0)+1;const C=slipCtx(),dups=[...new Set(R.map(s=>s.n))].filter(n=>cnt[n]>1);
   return `${dups.length?`<p class="avoid">${ic('alert')}${dups.map(n=>`「${esc(n)}」有 ${cnt[n]} 張`).join('、')}，請對貼紙上的門市；門市也一樣的，對編號。</p>`:''}
-  ${R.slice(0,30).map(s=>slipCard(s,C,cnt[s.n]>1)).join('')}${R.length>30?`<p class="muted">還有 ${R.length-30} 張，多打一個字縮小範圍。</p>`:''}`}
+  ${R.slice(0,30).map(s=>slipCard(s,C,D(s.n))).join('')}${R.length>30?`<p class="muted">還有 ${R.length-30} 張，多打一個字縮小範圍。</p>`:''}`}
 function slipPlan(list){const old=SLIPS(),was=new Set(old.map(s=>s.no)),now=new Set(list.map(s=>s.no));
   return{list,add:list.filter(s=>!was.has(s.no)).length,gone:old.filter(s=>!now.has(s.no)).length}}
 function slipPlanHtml(){if(SL.err)return `<p class="avoid">${ic('alert')}${esc(SL.err)}</p>`;const P=SL.plan;if(!P)return'';
@@ -738,9 +744,10 @@ function vPack(){
   const pick=Object.entries(tot).sort((x,y)=>x[0].localeCompare(y[0])).map(([k,n])=>{const[lb,a]=k.split('\u0000');return `<li><span>${esc(lb)} ×${n}</span>${bTag(a)}</li>`}).join('');
   const nItems=Object.values(tot).reduce((a,b)=>a+b,0);
   const fchips=PKF.filter(f=>!f[2]||slSel).map(([id,lb])=>{const n=all.filter(T[id]).length;return `<button class="chip fchip${id===pkF?' on':''}" data-pkf="${id}">${esc(lb)} <b>${n}</b></button>`}).join('');
+  const SD=slipDups(),SB={};for(const s of SLIPS())(SB[s.a]??=[]).push(s);
   const card=o=>{const X=per[o.id],L=X.pk[pkSel],others=Object.keys(X.pk).filter(k=>k!==pkSel).sort(pkSort),done=shipped(o,pkSel);
-    const badges=[slSel&&!o.personal?(sh(o)?(ok(o)?'<em class="st st-ok">已對帳</em>':`<em class="st st-shop">${esc((shopById(sh(o))||{}).name||'賣場')}</em>`):'<em class="st st-no">沒放賣場</em>'):'',done?'<em class="st st-done">已出貨</em>':pkd(o)?'<em class="st st-pk">已包好</em>':''].join('');
-    return `<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><a class="cust golink" href="#orders" data-goto="${esc(o.id)}" title="到訂單頁看這張單">@${esc(o.customer)} ${ic('link')}</a><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.personal?' · 自用':o.status==='已確認'?' · 還沒收款':''}</div></div><div class="sts">${badges}</div></div>
+    const sls=slSel?SB[norm(o.customer)]||[]:[],badges=[dupTag(Math.max(0,...sls.map(s=>SD(s.n)))),slSel&&!o.personal?(sh(o)?(ok(o)?'<em class="st st-ok">已對帳</em>':`<em class="st st-shop">${esc((shopById(sh(o))||{}).name||'賣場')}</em>`):'<em class="st st-no">沒放賣場</em>'):'',done?'<em class="st st-done">已出貨</em>':pkd(o)?'<em class="st st-pk">已包好</em>':''].join('');
+    return `<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><a class="cust golink" href="#orders" data-goto="${esc(o.id)}" title="到訂單頁看這張單">@${esc(o.customer)} ${ic('link')}</a><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.personal?' · 自用':o.status==='已確認'?' · 還沒收款':''}</div>${sls.length?`<div class="slc">貼紙：${sls.map(s=>esc(s.n+'・'+s.s)).filter((v,i,a)=>a.indexOf(v)===i).join('、')}</div>`:''}</div><div class="sts">${badges}</div></div>
     <ul class="lines">${L.map(l=>`<li class="got"><span>${esc(label({...l.it,q:l.n}))}</span>${l.sw?swTag(l.sw):''}${bTag(l.a)}</li>`).join('')}${X.wait.map(w=>`<li class="fail"><span>${esc(label({...w.it,q:w.n}))}</span><em>還沒買到</em></li>`).join('')}</ul>
     ${others.length?`<p class="muted" style="margin:2px 0">這張單還有：${others.map(k=>`${pkIcon(k)} ${esc(pkName(k))} ${X.pk[k].reduce((a,l)=>a+l.n,0)} 件${(o.pdone||{})[k]?'（已出）':''}`).join('、')}</p>`:''}
     ${o.avoid?`<p class="avoid">${ic('alert')}避開出貨時段：${esc(o.avoid)}</p>`:''}
@@ -943,6 +950,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='shrecgo'){SHT.plan=planRec(SHT.rec,SHT.recShop);return vPack()}
   if(b.id==='shcancel'){SHT.plan=null;return vPack()}
   if(b.id==='shok')return shopCommit(b);
+  if(ds.slq){SL.q=ds.slq;$('#slq').value=SL.q;$('#slres').innerHTML=slipResults();return}
   if(b.id==='slok')return slipCommit(b);
   if(b.id==='slcancel'){SL.plan=null;return vPack()}
   if(ds.goto){e.preventDefault();q='';fst='all';fbuy='';GOTO=ds.goto;if(view==='orders')oList();else location.hash='#orders';return}
