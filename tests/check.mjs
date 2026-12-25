@@ -15,7 +15,7 @@ const any=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':k
 class FieldPath{constructor(...a){this.a=a}}
 const names=[...script('app/index.html').matchAll(/import \{([^}]*)\}/g)].flatMap(m=>m[1].split(','));
 const env={window:{FIREBASE_CONFIG:{}},document:any(),navigator:{userAgent:''},location:{hash:'',search:'',href:'https://x.test/app/',origin:'https://x.test'},localStorage:any(),history:any(),addEventListener(){},setInterval(){},ic:()=>'',...Object.fromEntries(names.map(n=>[n,any()])),FieldPath};
-const src=script('app/index.html').replace(/^import .*$/gm,'').trimEnd().replace(/\}$/,`return{alloc,batchAlloc,orderPkgs,info,nextSeq,queueAddons,flat,
+const src=script('app/index.html').replace(/^import .*$/gm,'').trimEnd().replace(/\}$/,`return{nameHit,slipUnits,slipMatch,slipCtx,parseSlips,alloc,batchAlloc,orderPkgs,info,nextSeq,queueAddons,flat,
   load:d=>{products=d.products;orders=d.orders;trips=d.trips||[];cfg={rate:4,...d.cfg}}}}`);
 const T=new Function(...Object.keys(env),src)(...Object.values(env));
 const P=(o={})=>({id:'a',name:'吊飾',twd:100,hkd:10,variants:['喆'],bought:{'喆':2},...o});
@@ -41,4 +41,13 @@ for(const [tog,keys] of [[false,['賣貨便｜早','賣貨便｜晚']],[true,['�
   assert.deepEqual(Object.keys(T.orderPkgs(o,A,T.batchAlloc(A)).pk),keys)}
 // update 是逐鍵合併：只會寫到有列出來的那一鍵
 assert.deepEqual(T.flat({shop:{x:1}}).map(x=>x.a||x),[['shop','x'],1]);
+// 貼紙對照：遮罩姓名、同一人兩張、別檔的帳號
+for(const [q,n,x] of [['陳安','陳*安',true],['陳小安','陳*安',true],['陳*安','陳*安',true],['陳','陳*安',true],['陳雲','陳*安',false],['林小安','陳*安',false],['温彤','溫*彤',true]])assert.equal(T.nameHit(q,n),x,q+' '+n);
+assert.deepEqual(T.slipUnits('手機支架喆 x1 俊 x2').map(u=>u.name+u.mem),['手機支架喆','手機支架俊','手機支架俊']);
+const slips=T.parseSlips([[['x'],['訂單編號','收件人姓名','取件地址','商品名稱\n(品名/規格)','狀態'],['N1','王*明','甲門市','c1 吊飾喆 x1','訂單成立'],['N2','王*明','甲門市','c1 吊飾喆x1','訂單成立'],['N3','李*華','乙門市','c2吊飾喆 x1','訂單成立'],['N4','張*美','丙門市','c9 吊飾喆 x1','訂單成立'],['N5','張*美','丙門市','c9 吊飾喆 x1','已取消']]]);
+assert.deepEqual(slips.map(s=>s.a),['c1','c1','c2','c9']);
+T.load({products:[P({bought:{'喆':4}})],orders:[O('c1',1,{items:[{p:'a',v:'喆',q:2}]}),O('c2',2)],cfg:{slips:{list:slips}}});
+assert.deepEqual(slips.map(s=>T.slipMatch(s,T.slipCtx()).st),['split','split','ok','none']);
+// 姓名、門市只留在管理頁，不會帶到 public/
+assert.ok(!/slips/i.test(script('app/index.html').match(/function pubPkgs[\s\S]*?function loginView/)[0]));
 console.log('檢查通過');
