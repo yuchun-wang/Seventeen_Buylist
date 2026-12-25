@@ -53,7 +53,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--sere)!important;outli
 input[type=checkbox]{accent-color:var(--sere)}
 
 /* dotted rules */
-ul:not(.lines)>li,.vrow,.brow,.trow{border-top-style:dotted!important;border-top-width:2px!important;border-top-color:var(--line)!important}
+ul:not(.lines)>li,.vrow,.brow{border-top-style:dotted!important;border-top-width:2px!important;border-top-color:var(--line)!important}
 ul:not(.lines)>li:first-child,.vrow:first-of-type{border-top:0!important}
 a{color:var(--rose)}
 

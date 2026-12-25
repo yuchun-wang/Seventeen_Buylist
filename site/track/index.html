@@ -4,7 +4,6 @@
 <meta name="robots" content="noindex">
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbfbfe,#14162a);--card:light-dark(#fff,#1e2140);--ink:light-dark(#1b1f3b,#eceefa);--mute:light-dark(#5d6385,#a3a8c8);--line:light-dark(#e1e4f0,#30355c);--band:light-dark(#3f53a0,#232a55);--rose:light-dark(#c9466b,#f08aa6);--rosebg:light-dark(#fde8ee,#3a2238);--ok:light-dark(#1f7a4d,#7fdcae);--okbg:light-dark(#e3f5ec,#173a2b);--warn:light-dark(#8a5200,#f2c26b);--warnbg:light-dark(#fff1d6,#3b2f16)}
 *{box-sizing:border-box}body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
 header{padding:26px 20px 92px;border-radius:0 0 30px 30px}header>div{max-width:560px;margin:0 auto;padding-right:min(36%,170px)}header p{margin:6px 0 0;font-size:14px}header h1{margin:0;font-size:22px;line-height:1.45;display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 main{max-width:560px;margin:-56px auto 40px;padding:0 14px;position:relative}
@@ -35,7 +34,7 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 .buy:hover{transform:translate(-1px,-1px);box-shadow:4px 5px 0 var(--shadow)}.buy:active{transform:translate(2px,3px);box-shadow:1px 1px 0 var(--shadow)}
 .buy .icn,.buy svg{width:20px;height:20px}.buy .go{margin-left:auto;font-size:18px;line-height:1}.buy .lb{flex:1;text-align:center}
 .buy.off{background:#EEF0F6;color:#9AA0B8;border:2px dashed #B9BFD3;box-shadow:none;pointer-events:none;cursor:default}
-.tag.rd{background:light-dark(#e6f1fb,#1b2c4a);color:light-dark(#0c447c,#9cc4ef)}
+.tag.rd{background:#e6f1fb;color:#0c447c}
 </style>
 <link rel="stylesheet" href="/theme.css"></head><body>
 <header><img class="ill" src="/deco.svg" alt=""><div><h1 id="t">訂單進度</h1><p>這頁只能看、不能修改，會自動更新 ♡</p></div></header>
@@ -59,7 +58,7 @@ else{
     const d={t:site.t,nt:site.nt,...d0};last=d0;
     const lv=d.lines.filter(l=>l.s!=='x'),bg=lv.reduce((a,l)=>a+Math.min(l.g,l.q),0),bq=lv.reduce((a,l)=>a+l.q,0);
     const bdone=lv.length>0&&lv.every(l=>l.g>=l.q||l.s==='fail'||l.s==='part');
-    const conf=['已確認','已付款','已出貨'].includes(d.st),paid=['已付款','已出貨'].includes(d.st),ship=d.st==='已出貨';
+    const conf=['已確認','已付款','已出貨'].includes(d.st),ship=d.st==='已出貨';
     // 賣貨便已下單：照包貨頁的「已對帳」（每包 x），不看「已付款」
     const SL=(Array.isArray(d.pk)?d.pk:[]).filter(p=>p.m==='s'),nX=SL.filter(p=>p.x||p.st>=2).length,ordered=SL.length>0&&nX===SL.length;
     const STEPS=[['已確認',conf],[bdone?'採購完成':conf&&bg?`採購中 ${bg}/${bq}`:'採購完成',bdone],['賣貨便已下單',ordered||ship],['已出貨',ship]];
