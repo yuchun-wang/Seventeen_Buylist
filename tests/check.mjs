@@ -15,7 +15,7 @@ const any=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':k
 class FieldPath{constructor(...a){this.a=a}}
 const names=[...script('app/index.html').matchAll(/import \{([^}]*)\}/g)].flatMap(m=>m[1].split(','));
 const env={window:{FIREBASE_CONFIG:{}},document:any(),navigator:{userAgent:''},location:{hash:'',search:'',href:'https://x.test/app/',origin:'https://x.test'},localStorage:any(),history:any(),addEventListener(){},setInterval(){},ic:()=>'',...Object.fromEntries(names.map(n=>[n,any()])),FieldPath};
-const src=script('app/index.html').replace(/^import .*$/gm,'').trimEnd().replace(/\}$/,`return{slipDups,nameHit,slipUnits,slipMatch,slipCtx,parseSlips,alloc,batchAlloc,orderPkgs,info,nextSeq,queueAddons,flat,
+const src=script('app/index.html').replace(/^import .*$/gm,'').trimEnd().replace(/\}$/,`return{slipPlan,slipAfter,slipDups,nameHit,slipUnits,slipMatch,slipCtx,parseSlips,alloc,batchAlloc,orderPkgs,info,nextSeq,queueAddons,flat,
   load:d=>{products=d.products;orders=d.orders;trips=d.trips||[];cfg={rate:4,...d.cfg}}}}`);
 const T=new Function(...Object.keys(env),src)(...Object.values(env));
 const P=(o={})=>({id:'a',name:'吊飾',twd:100,hkd:10,variants:['喆'],bought:{'喆':2},...o});
@@ -46,10 +46,16 @@ for(const [q,n,x] of [['陳安','陳*安',true],['陳小安','陳*安',true],['�
 assert.deepEqual(T.slipUnits('手機支架喆 x1 俊 x2').map(u=>u.name+u.mem),['手機支架喆','手機支架俊','手機支架俊']);
 const slips=T.parseSlips([[['x'],['訂單編號','收件人姓名','取件地址','商品名稱\n(品名/規格)','狀態'],['N1','王*明','甲門市','c1 吊飾喆 x1','訂單成立'],['N2','王*明','甲門市','c1 吊飾喆x1','訂單成立'],['N3','李*華','乙門市','c2吊飾喆 x1','訂單成立'],['N4','張*美','丙門市','c9 吊飾喆 x1','訂單成立'],['N5','張*美','丙門市','c9 吊飾喆 x1','已取消']]]);
 assert.deepEqual(slips.map(s=>s.a),['c1','c1','c2','c9']);
-T.load({products:[P({bought:{'喆':4}})],orders:[O('c1',1,{items:[{p:'a',v:'喆',q:2}]}),O('c2',2)],cfg:{slips:{list:slips}}});
+T.load({products:[P({bought:{'喆':4}})],orders:[O('c1',1,{items:[{p:'a',v:'喆',q:2}]}),O('c2',2)],cfg:{slips:Object.fromEntries(slips.map(s=>[s.no,s]))}});
 assert.deepEqual(slips.map(s=>T.slipMatch(s,T.slipCtx()).st),['split','split','ok','none']);
 // 同名記號：不同客人才算，同一人兩張不算
 assert.equal(T.slipDups()('王*明'),0);assert.equal(T.slipDups([{n:'陳*安',a:'x'},{n:'陳*安',a:'y'}])('陳*安'),2);
+// 再匯入是合併：手動改過的欄位留著、Excel 沒有的先留著、手動加的單換成正式單
+const S1={no:'N1',n:'王*明',s:'甲',a:'c1',t:'吊飾喆 x1',d:'',m:''};
+T.load({products:[P()],orders:[],cfg:{slips:{N1:{...S1,s:'改過',ed:['s']},N2:{...S1,no:'N2',a:'c2'},M1:{...S1,no:'M1',a:'c3',man:true}}}});
+const pl=T.slipPlan([{...S1,d:'777'},{...S1,no:'N3',a:'c3'}]);
+assert.deepEqual([pl.add,pl.upd,pl.gone.map(x=>x.no),pl.del,pl.set.N1.s,pl.set.N1.d],[1,1,['N2'],['M1'],'改過','777']);
+assert.deepEqual(Object.keys(T.slipAfter(pl)).sort(),['N1','N2','N3']);pl.rm=true;assert.deepEqual(Object.keys(T.slipAfter(pl)).sort(),['N1','N3']);
 // 姓名、門市只留在管理頁，不會帶到 public/
 assert.ok(!/slips/i.test(script('app/index.html').match(/function pubPkgs[\s\S]*?function loginView/)[0]));
 console.log('檢查通過');

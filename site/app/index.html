@@ -608,10 +608,12 @@ async function reqAct(kind,id,btn){
 }
 
 /* ---------- 貼紙對照：賣貨便貼紙上的姓名 → 這包要放什麼 ---------- */
-// 匯入賣貨便的訂單 Excel（只在瀏覽器裡解析），存在 config/main.slips={at,list:[{no 訂單編號,d 配送單編號,n 姓名（中間有遮罩）,s 門市,a 帳號,t 賣場寫的品項,m 買家備註}]}
-// 不放進 public/，追蹤頁和下單頁看不到。每次匯入都整份換掉。
-const SL={open:false,plan:null,q:'',err:''};
-const SLIPS=()=>cfg.slips&&Array.isArray(cfg.slips.list)?cfg.slips.list:[];
+// 存在 config/main.slips={訂單編號:{no,d 配送單編號,n 姓名（中間有遮罩）,s 門市,a 帳號,t 賣場寫的品項,m 買家備註,ed 手動改過的欄位}}，slipsAt＝上次匯入時間
+// 一張一鍵，兩個人同時改不同張不會互蓋。不放進 public/，追蹤頁和下單頁看不到。
+// 來源有兩種：網站上手動加／改；匯入賣貨便 Excel（只在瀏覽器裡解析）。匯入不會蓋掉手動改過的欄位。
+const SL={open:false,plan:null,q:'',err:'',ed:null,arm:false};
+const SLF=[['n','貼紙姓名'],['s','門市'],['a','客人帳號'],['t','品項'],['d','配送單編號'],['m','備註']];
+const SLIPS=()=>Object.values(cfg.slips||{}).filter(x=>x&&x.no).sort((a,b)=>String(b.no).localeCompare(String(a.no)));
 async function unzipXlsx(buf){
   const dv=new DataView(buf),u8=new Uint8Array(buf),td=new TextDecoder(),out={};let e=buf.byteLength-22;
   while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('這不是 Excel（.xlsx）檔');
@@ -681,7 +683,7 @@ function slipCard(s,C,dup){const M=slipMatch(s,C),sibs=(C.sib[s.a]||[]).length;
   const raw=`<ul class="lines"><li><span>${esc(s.t||'（賣場沒有寫品項）')}</span></li></ul>`;
   const notes=[...new Set(M.pk.map(p=>p.o))].map(o=>`${o.avoid?`<p class="avoid">${ic('alert')}避開出貨時段：${esc(o.avoid)}</p>`:''}${o.tog?'<p class="note">客人要全部到齊再一起出</p>':''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}`).join('');
   const d=M.d&&[M.d.more.length?'網站這一檔沒有：'+unitTxt(M.d.more):'',M.d.less.length?'賣貨便沒寫到：'+unitTxt(M.d.less):''].filter(Boolean).join('；');
-  return `<article class="slip s2"><div class="top"><div><div class="slnm">${esc(s.n)}<span${dup?' class="dupst"':''}>${esc(s.s)}</span></div><div class="muted">@${esc(s.a||'？')} · ${esc(s.no)}${s.d?' · 配送單 '+esc(s.d):''}</div></div><div class="sts">${dupTag(dup)}${tag}</div></div>
+  return `<article class="slip s2"><div class="top"><div><div class="slnm">${esc(s.n)}<span${dup?' class="dupst"':''}>${esc(s.s)}</span></div><div class="muted">@${esc(s.a||'？')} · ${esc(s.no)}${s.d?' · 配送單 '+esc(s.d):''}${(s.ed||[]).length?' · 手動改過':''} <button class="mini" data-sled="${esc(s.no)}">修改</button></div></div><div class="sts">${dupTag(dup)}${tag}</div></div>
   ${M.st==='ok'?site+`<p class="muted" style="margin:2px 0">賣貨便寫的：${esc(s.t)}</p>`:`<p class="muted" style="margin:8px 0 0">這張貼紙要放（照賣貨便寫的）</p>${raw}${site?`<p class="muted" style="margin:2px 0">${M.st==='split'?'兩張以上加起來，網站上是':'網站上這位客人的包裹'}</p>${site}`:''}`}
   ${d?`<p class="avoid">${ic('alert')}${esc(d)}。可能是別檔的商品或後來改過單，包之前確認一下。</p>`:''}
   ${M.wait.length?`<p class="note">還沒買到：${esc(M.wait.map(w=>label({...w.it,q:w.n})).join('、'))}</p>`:''}
@@ -690,31 +692,50 @@ function slipCard(s,C,dup){const M=slipMatch(s,C),sibs=(C.sib[s.a]||[]).length;
 function slipDupList(L){const D=slipDups(L),g={};for(const s of L)if(D(s.n))(g[s.n]??=[]).push(s);const e=Object.entries(g);
   return e.length?`<div class="avoid"><b>同名的客人，包的時候要對門市</b><ul class="plain">${e.map(([n,x])=>`<li><button class="chip" data-slq="${esc(n)}">${esc(n)}</button> ${dupTag(D(n))} ${x.map(s=>esc(s.s)).filter((v,i,a)=>a.indexOf(v)===i).join('、')}</li>`).join('')}</ul></div>`:''}
 function slipResults(){const q=SL.q.trim(),L=SLIPS();if(!q)return `<p class="muted" style="margin:8px 0 0">共 ${L.length} 張貼紙。中間被遮住的字不用打，例如「陳*安」打「陳安」就可以。</p>${slipDupList(L)}`;
-  const nm=L.filter(s=>nameHit(q,s.n)),R=nm.length?nm:L.filter(s=>slipHit(q,s));if(!R.length)return '<p class="muted" style="margin:8px 0 0">找不到這個姓名。可能是匯入之後才下的單，重新匯出 Excel 再匯入一次。</p>';
+  const nm=L.filter(s=>nameHit(q,s.n)),R=nm.length?nm:L.filter(s=>slipHit(q,s));if(!R.length)return '<p class="muted" style="margin:8px 0 0">找不到這個姓名。可能是新的單，可以在下面手動加一張。</p>';
   const D=slipDups(L),cnt={};for(const s of L)cnt[s.n]=(cnt[s.n]||0)+1;const C=slipCtx(),dups=[...new Set(R.map(s=>s.n))].filter(n=>cnt[n]>1);
   return `${dups.length?`<p class="avoid">${ic('alert')}${dups.map(n=>`「${esc(n)}」有 ${cnt[n]} 張`).join('、')}，請對貼紙上的門市；門市也一樣的，對編號。</p>`:''}
   ${R.slice(0,30).map(s=>slipCard(s,C,D(s.n))).join('')}${R.length>30?`<p class="muted">還有 ${R.length-30} 張，多打一個字縮小範圍。</p>`:''}`}
-function slipPlan(list){const old=SLIPS(),was=new Set(old.map(s=>s.no)),now=new Set(list.map(s=>s.no));
-  return{list,add:list.filter(s=>!was.has(s.no)).length,gone:old.filter(s=>!now.has(s.no)).length}}
+// 匯入＝合併：新的加進去、舊的更新（手動改過的欄位保留）、Excel 裡沒有的先留著；手動加的單等到正式單號進來就換掉
+function slipPlan(list){const old=cfg.slips||{},now=new Set(list.map(s=>s.no)),P={set:{},del:[],add:0,upd:0,kept:0,gone:[],rm:false};
+  for(const s of list){const o=old[s.no],ed=(o&&o.ed)||[],x={...s};if(ed.length){for(const f of ed)x[f]=o[f];x.ed=ed;P.kept++}
+    if(!o)P.add++;else if(stab(o)===stab(x))continue;else P.upd++;P.set[s.no]=x}
+  for(const o of SLIPS()){if(now.has(o.no))continue;
+    if(o.man&&list.some(s=>!old[s.no]&&s.a===o.a&&nameHit(o.n,s.n)))P.del.push(o.no);else if(!o.man)P.gone.push(o)}
+  return P}
+const slipAfter=P=>{const m={...(cfg.slips||{}),...P.set};for(const n of [...P.del,...(P.rm?P.gone.map(x=>x.no):[])])delete m[n];return m};
 function slipPlanHtml(){if(SL.err)return `<p class="avoid">${ic('alert')}${esc(SL.err)}</p>`;const P=SL.plan;if(!P)return'';
-  const keep=cfg.slips;cfg.slips={list:P.list};let C,rows;try{C=slipCtx();rows=P.list.map(s=>[s,slipMatch(s,C)])}finally{if(keep)cfg.slips=keep;else delete cfg.slips}
-  const by=st=>rows.filter(([,m])=>m.st===st),cnt={};for(const s of P.list)cnt[s.n]=(cnt[s.n]||0)+1;const dup=Object.entries(cnt).filter(x=>x[1]>1);
+  const keep=cfg.slips;cfg.slips=slipAfter(P);let rows;try{const C=slipCtx();rows=SLIPS().map(s=>[s,slipMatch(s,C)])}finally{if(keep)cfg.slips=keep;else delete cfg.slips}
+  const by=st=>rows.filter(([,m])=>m.st===st),ch=P.add+P.upd+P.del.length+(P.rm?P.gone.length:0);
   const li=(t,L)=>L.length?`<details><summary>${t}：<b>${L.length}</b> 張</summary><ul class="plain">${L.map(([s,m])=>`<li>${esc(s.n)}（${esc(s.s)}）@${esc(s.a||'？')}：${esc(s.t)}${m.d?`<br><span class="muted">${esc([m.d.more.length?'網站沒有 '+unitTxt(m.d.more):'',m.d.less.length?'賣貨便沒寫 '+unitTxt(m.d.less):''].filter(Boolean).join('；'))}</span>`:''}</li>`).join('')}</ul></details>`:'';
-  return `<div class="shprev"><b>預覽：${P.list.length} 張貼紙</b><p style="margin:4px 0">新增 ${P.add} 張${P.gone?`，拿掉 ${P.gone} 張（新的 Excel 裡沒有）`:''}。和網站一致 <b>${by('ok').length}</b> 張。</p>
+  return `<div class="shprev"><b>預覽：更新後共 ${rows.length} 張貼紙</b><p style="margin:4px 0">新增 ${P.add} 張、更新 ${P.upd} 張${P.kept?`；${P.kept} 張你手動改過，改過的欄位會保留`:''}${P.del.length?`；${P.del.length} 張手動加的換成正式訂單`:''}。和網站一致 <b>${by('ok').length}</b> 張。</p>
+  ${P.gone.length?`<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="slrm" style="width:22px;min-height:22px;flex:none"${P.rm?' checked':''}> 這份 Excel 沒有的 ${P.gone.length} 張也拿掉（可能取消或已寄出）</label><p class="muted shs">${P.gone.map(x=>esc(x.n+'・'+x.s)).join('、')}</p>`:''}
   ${li('內容和網站不一樣，要看一下',by('diff'))}${li('這一檔沒有這個帳號（可能是別檔的單）',by('none'))}${li('同一位客人分成幾張貼紙',by('split'))}
-  ${dup.length?`<p class="muted">同名要看門市：${dup.map(([n,k])=>esc(n)+' '+k+' 張').join('、')}</p>`:''}
-  ${P.list.length?`<div class="row"><button class="pri" id="slok">確定匯入（${P.list.length} 張）</button><button id="slcancel">取消</button></div>`:'<p class="muted">檔案裡沒有訂單。</p>'}</div>`}
+  <div class="row">${ch?'<button class="pri" id="slok">確定更新</button>':'<span class="muted" style="align-self:center">沒有要更新的。</span>'}<button id="slcancel">取消</button></div></div>`}
+// 手動加／改一張
+function slipForm(){const E=SL.ed;return `<div class="shprev form" id="slform"><b>${E.isNew?'手動加一張貼紙':'修改這張貼紙'}</b>
+  ${SLF.map(([k,t])=>`<label for="sle-${k}">${t}${k==='t'?'（一件寫一次，例如：手機支架喆 x1 滑鼠墊 x1）':''}</label>${k==='t'?`<textarea id="sle-t" data-sle="t" rows="2">${esc(E.v.t)}</textarea>`:`<input id="sle-${k}" data-sle="${k}" value="${esc(E.v[k])}" autocomplete="off"${k==='a'?' list="slacc"':''}>`}`).join('')}
+  <datalist id="slacc">${[...new Set(orders.filter(o=>!o.personal&&o.status!=='取消').map(o=>o.customer))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <div class="row"><button class="pri" id="slsave">儲存</button><button id="sledx">取消</button>${E.isNew?'':`<button class="danger" id="sldel">${SL.arm?'確定刪除？':'刪除這張'}</button>`}</div></div>`}
+function slipEdit(no){const o=no&&(cfg.slips||{})[no];if(no&&!o)return;SL.arm=false;SL.ed={no,isNew:!no,v:Object.fromEntries(SLF.map(([k])=>[k,o?o[k]||'':'']))};vPack();const f=$('#slform');if(f)f.scrollIntoView({block:'center'})}
+async function slipSave(btn){const E=SL.ed,v=Object.fromEntries(SLF.map(([k])=>[k,String(E.v[k]||'').trim()]));v.a=norm(v.a);if(!v.n||!v.a)return toast('姓名和客人帳號要填');
+  const o=(cfg.slips||{})[E.no];if(!E.isNew&&!o)return toast('這張已經被刪掉了');
+  const no=E.isNew?'手動-'+rid().slice(0,6):E.no,ed=o&&!o.man?[...new Set([...(o.ed||[]),...SLF.map(f=>f[0]).filter(k=>v[k]!==(o[k]||''))])]:[],x={...(o||{no,man:true}),...v,...(ed.length?{ed}:{})};
+  btn.disabled=true;try{await db.doc('config/main').update({slips:{[no]:x}});cfg.slips={...(cfg.slips||{}),[no]:x};SL.ed=null;toast('已儲存');vPack()}catch(er){fail(er);btn.disabled=false}}
+async function slipDel(){if(!SL.arm){SL.arm=true;return vPack()}const no=SL.ed.no;SL.arm=false;
+  try{await db.doc('config/main').update({slips:{[no]:db.del()}});if(cfg.slips)delete cfg.slips[no];SL.ed=null;toast('已刪除這張貼紙');vPack()}catch(er){fail(er)}}
 function slipTool(){const n=SLIPS().length;
   return `<section class="set" id="sltool"><h3 class="sh">${ic('search')}貼紙對照</h3><p class="muted shs">看著貼紙打姓名，就會出現那包要放什麼。</p>
   ${n?`<input id="slq" type="search" autocomplete="off" placeholder="貼紙上的姓名、門市或編號" value="${esc(SL.q)}" aria-label="用貼紙上的姓名找包裹"><div id="slres">${slipResults()}</div>`:''}
-  <details id="slimp"${SL.open||!n?' open':''}><summary class="muted">匯入賣貨便訂單${cfg.slips&&cfg.slips.at?`（上次 ${new Date(cfg.slips.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}）`:''}</summary>
-  <p class="muted shs">選賣貨便匯出的訂單 Excel。每次匯入會換成最新那份；已包好、已出貨的勾選不受影響。</p>
+  ${SL.ed?slipForm():'<div class="row" style="margin:12px 0 0"><button id="slnew">＋ 手動加一張</button></div>'}
+  <details id="slimp"${SL.open?' open':''}><summary class="muted">用 Excel 一次更新很多張${cfg.slipsAt?`（上次 ${new Date(cfg.slipsAt).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}）`:''}</summary>
+  <p class="muted shs">選賣貨便匯出的訂單 Excel，會先預覽。只加新的、更新有變的；你手動改過的欄位、已包好和已出貨的勾選都會保留。</p>
   <input id="slfile" type="file" accept=".xlsx" aria-label="選賣貨便訂單 Excel">${slipPlanHtml()}</details></section>`}
 async function slipFile(f){if(!f)return;SL.plan=null;SL.err='';SL.open=true;
   try{if(typeof DecompressionStream==='undefined')throw new Error('這個瀏覽器太舊，讀不了 Excel，請更新或換一個瀏覽器');SL.plan=slipPlan(parseSlips(await readXlsx(await f.arrayBuffer())))}catch(e){console.error(e);SL.err=/[\u4e00-\u9fff]/.test(e.message)?e.message:'這個檔案讀不出來，請確認是賣貨便匯出的 .xlsx'}
   if(view==='pack')vPack()}
-async function slipCommit(btn){const P=SL.plan;if(!P)return;btn.disabled=true;btn.textContent='寫入中…';const slips={at:Date.now(),list:P.list};
-  try{await db.doc('config/main').update({slips});cfg.slips=slips;SL.plan=null;SL.open=false;toast('已匯入 '+P.list.length+' 張貼紙');vPack()}catch(er){fail(er);btn.disabled=false;btn.textContent='再試一次'}}
+async function slipCommit(btn){const P=SL.plan;if(!P)return;btn.disabled=true;btn.textContent='寫入中…';const at=Date.now(),del=[...P.del,...(P.rm?P.gone.map(x=>x.no):[])],up={...P.set};for(const n of del)up[n]=db.del();
+  try{await db.doc('config/main').update({slips:up,slipsAt:at});cfg.slips=slipAfter(P);cfg.slipsAt=at;SL.plan=null;SL.open=false;toast('貼紙資料已更新');vPack()}catch(er){fail(er);btn.disabled=false;btn.textContent='再試一次'}}
 
 /* ---------- 包貨 ---------- */
 let pkSel='',pkShown=[],pkShownO=[],pkAll=false;
@@ -913,7 +934,7 @@ function go(){const h=location.hash.slice(1);if(!CAMP)return;view=['buy','orders
 const APP_VER='__VER__';
 // 有新版就自動更新（沒有未存的改動、也沒在輸入時），避免舊版分頁一直開著
 setInterval(async()=>{try{const v=(await (await fetch('/app/version.txt',{cache:'no-store'})).text()).trim();if(v&&v!==APP_VER&&APP_VER!=='__VER__'){const busy=pendN>0||draft||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(!busy)location.reload();else warnS('網站有新版本，存好後請重新整理頁面')}}catch(e){}},300000);
-document.addEventListener('input',e=>{if(e.target.id==='slq'){SL.q=e.target.value;$('#slres').innerHTML=slipResults();return}if(e.target.id==='pkq'){pkQ=e.target.value;const c=e.target.selectionStart;vPack();const n=$('#pkq');if(n){n.focus();try{n.setSelectionRange(c,c)}catch(x){}}return}if(view==='setup'&&V.contains(e.target))setDirty=true;if(e.target.id==='shimp')SHT.imp=e.target.value;if(e.target.id==='shrec')SHT.rec=e.target.value});
+document.addEventListener('input',e=>{if(e.target.dataset.sle&&SL.ed){SL.ed.v[e.target.dataset.sle]=e.target.value;return}if(e.target.id==='slq'){SL.q=e.target.value;$('#slres').innerHTML=slipResults();return}if(e.target.id==='pkq'){pkQ=e.target.value;const c=e.target.selectionStart;vPack();const n=$('#pkq');if(n){n.focus();try{n.setSelectionRange(c,c)}catch(x){}}return}if(view==='setup'&&V.contains(e.target))setDirty=true;if(e.target.id==='shimp')SHT.imp=e.target.value;if(e.target.id==='shrec')SHT.rec=e.target.value});
 document.addEventListener('toggle',e=>{if(e.target.id==='shoptool')SHT.open=e.target.open;if(e.target.id==='slimp')SL.open=e.target.open},true);
 addEventListener('beforeunload',e=>{if(pendN>0){e.preventDefault();e.returnValue=''}});
 addEventListener('hashchange',()=>{go();scrollTo(0,0)});
@@ -926,7 +947,7 @@ function onData(){
   $('#ttl').textContent=cfg.title||'代購訂單';
   if(view==='new'){dupCheck();return}if(view==='setup'){const ae=document.activeElement;if(!setDirty&&!(ae&&V.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))render();return}
   if(view==='orders'&&$('#olist')){oList();return}
-  if(view==='pack'){const ae=document.activeElement;if(ae&&ae.id==='slq'){$('#slres').innerHTML=slipResults();return}if(ae&&ae.closest&&ae.closest('#shoptool')&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return}
+  if(view==='pack'){const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#slform'))return;if(ae&&ae.id==='slq'){$('#slres').innerHTML=slipResults();return}if(ae&&ae.closest&&ae.closest('#shoptool')&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return}
   render();
 }
 document.addEventListener('click',async e=>{
@@ -950,6 +971,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='shrecgo'){SHT.plan=planRec(SHT.rec,SHT.recShop);return vPack()}
   if(b.id==='shcancel'){SHT.plan=null;return vPack()}
   if(b.id==='shok')return shopCommit(b);
+  if(b.id==='slnew')return slipEdit('');if(ds.sled)return slipEdit(ds.sled);if(b.id==='slsave')return slipSave(b);if(b.id==='sldel')return slipDel();if(b.id==='sledx'){SL.ed=null;return vPack()}
   if(ds.slq){SL.q=ds.slq;$('#slq').value=SL.q;$('#slres').innerHTML=slipResults();return}
   if(b.id==='slok')return slipCommit(b);
   if(b.id==='slcancel'){SL.plan=null;return vPack()}
@@ -997,6 +1019,7 @@ document.addEventListener('change',async e=>{
   const t=e.target,ds=t.dataset;
   if(ds.tick!=null)return dTick(t);
   if(ds.ish!=null&&draft){const it=draft.items[+ds.ish];if(it){if(t.value)it.sh=t.value;else delete it.sh}return}
+  if(t.id==='slrm'){if(SL.plan){SL.plan.rm=t.checked;vPack()}return}
   if(t.id==='slfile')return slipFile(t.files[0]);
   if(t.id==='shrecs'){SHT.recShop=t.value;return}
   if(t.id==='swk'){SW.k=t.value;SW.from=SW.to='';SW.open=true;return vPack()}
