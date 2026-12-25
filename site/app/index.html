@@ -153,6 +153,7 @@ ul.plain{list-style:none;margin:6px 0;padding:0}ul.plain li{padding:3px 0}
 .lines .got .bt0{color:#1f4d99}.lines .got .bt1{color:#7a5200}
 .btm{background:#d9f2ea;color:#1d6b52}.bts{background:#ffd9c2;color:#8a3a0e}
 .golink{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.pklk{display:inline-flex;align-items:center;gap:4px;min-height:36px}
 .slip.flash{outline:3px solid #f2a7c3;outline-offset:2px;transition:outline-color 1s}
 .swrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.swrow>span:first-child{font-weight:600}
 select.mini{width:auto;min-height:30px;font-size:12px;padding:0 4px;margin-left:8px}
@@ -253,7 +254,7 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clea
 // 凍結：已結束的檔期只能看，不能改，也不做任何背景寫入
 const FZ=()=>!!(CAMP&&CAMP.frozen);let ALLOWW=false;
 // 凍結時還能按的（只看、複製、切換篩選），其他按鈕一律停用
-const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||ds.pkf||ds.pksall||ds.goto||ds.pks!=null||b.id==='pkcopy'||b.id==='pktrk'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.settle||ds.unsettle||ds.f||ds.fb!=null||ds.trk||['tripcopy','campnew','mcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
+const roOK=b=>{const ds=b.dataset;return b.id==='unfreeze'||ds.pkf||ds.pksall||ds.goto||ds.gopk||ds.pks!=null||b.id==='pkcopy'||b.id==='pktrk'||(b.matches('nav a')||b.matches('a[href="#setup"]')||ds.bf||ds.camp||ds.df||ds.settle||ds.unsettle||ds.f||ds.fb!=null||ds.trk||['tripcopy','campnew','mcopy','mclose','exportall','fcancel','dback','dref','daliassave','dopen'].includes(b.id))};
 const fail=e=>{if(e&&e.code==='frozen'){toast('這一檔已凍結，要修改請先到「設定」解除凍結');return}console.error(e);if(e&&e.code==='resource-exhausted'){warnS('今天的免費額度用完了，改動暫時存不進去（台灣時間下午 4 點後恢復）');return}toast(e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'這個帳號沒有權限，請用指定的 Google 帳號登入':'儲存失敗，再試一次')};
 const prod=id=>products.find(p=>p.id===id);
 const norm=s=>String(s||'').trim().replace(/^@/,'').toLowerCase();
@@ -368,7 +369,11 @@ const swTag=n=>`<em class="bt bts">調度${n>1?' ×'+n:''}</em>`;
 function itemTags(o,X,i){const L=(X&&X.per[i])||[],tot=L.reduce((a,x)=>a+x.n,0),by={};
   for(const x of L){const b=by[x.k]??={n:0,sw:0};b.n+=x.n;b.sw+=x.sw}
   return Object.keys(by).sort(pkSort).map(k=>(by[k].sw?swTag(by[k].sw):'')+`<em class="${pkCls(k)}">${esc(pkShort(k))}${Object.keys(by).length>1||by[k].n<tot?' ×'+by[k].n:''}${(o.pdone||{})[k]?'（已出）':''}</em>`).join('')}
-let GOTO='';
+let GOTO='',GOPK='';
+// 訂單頁和包貨頁互相連結：跳過去後捲到那張卡片並亮一下
+const flashCard=(id,miss)=>setTimeout(()=>{const el=V.querySelector(`[data-oid="${CSS.escape(id)}"]`);if(!el)return toast(miss);el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2600)},60);
+// 這一包的連結（還沒確認的單不會出現在包貨頁，只顯示文字）
+const pkLink=(o,k,n)=>{const t=`${pkIcon(k)} ${esc(pkName(k))} ${n} 件${(o.pdone||{})[k]?'（已出）':''}`;return FIRM.has(o.status)?`<a class="golink pklk" href="#pack" data-gopk="${esc(o.id)}" data-k="${esc(k)}" title="到包貨頁看這一包">${t} ${ic('link')}</a>`:t};
 // 賣貨便賣場：存在 config/main.shops=[{id,name,url}]；包裹綁賣場 orders.shop={包裹名:賣場id}；對帳過 orders.shopok={包裹名:true}（客人按鈕反灰）
 const SHOPS=()=>Array.isArray(cfg.shops)?cfg.shops:[];
 const shopById=id=>SHOPS().find(s=>s.id===id);
@@ -505,11 +510,11 @@ function oList(){
     const amt=o.personal?'自用・另外結算':I.noPrice?'價格待定':I.open?'預估 '+money(I.est):'應收 '+money(I.due);
     const X=o.status==='取消'||(CAMP&&CAMP.imported)?null:orderPkgs(o,A,BA);
     return `<article class="slip s${si}" data-oid="${esc(o.id)}"><div class="top"><div><b class="cust">@${esc(o.customer)}</b><div class="muted">#${o.seq??'-'} · ${esc(o.channel||'')}${o.packed?' · 已包好':''}</div></div><select data-st="${esc(o.id)}" aria-label="狀態">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><ul class="lines">${I.lines.map((l,i)=>`<li class="${l.r.s}"><span>${esc(label(l.it))}</span><em>${badge(l.r)}</em>${itemTags(o,X,i)}</li>`).join('')||'<li>還沒選商品</li>'}</ul>${shipLine(o,A,BA)}${o.shipFee&&o.status!=='取消'?`<p class="shipln">${ic('fee')}加收運費 ${money(o.shipFee)}</p>`:''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}<div class="foot"><span class="amt">${amt}</span><div>${o.pub&&!o.personal?`<a class="btn" href="/track/?t=${encodeURIComponent(o.pub)}" target="_blank" rel="noopener">追蹤頁 ↗</a><button data-trk="${esc(o.pub)}">追蹤訊息</button>`:''}<button data-edit="${esc(o.id)}">編輯</button></div></div></article>`}).join('')||`<p class="empty">${orders.length?'沒有符合的訂單':'還沒有訂單'}</p>`;
-  if(GOTO){const id=GOTO;GOTO='';setTimeout(()=>{const el=document.querySelector(`[data-oid="${CSS.escape(id)}"]`);if(!el)return toast('找不到這張單');el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2600)},60)}
+  if(GOTO){const id=GOTO;GOTO='';flashCard(id,'找不到這張單')}
 }
 
 function shipLine(o,A,BA){if(o.status==='取消'||(CAMP&&CAMP.imported))return '';const X=orderPkgs(o,A,BA),ks=Object.keys(X.pk).sort(pkSort);
-  const t=ks.map(k=>`${pkIcon(k)} ${esc(pkName(k))} ${X.pk[k].reduce((a,l)=>a+l.n,0)}${(o.pdone||{})[k]?'（已出）':''}`);
+  const t=ks.map(k=>pkLink(o,k,X.pk[k].reduce((a,l)=>a+l.n,0)));
   if(!t.length&&o.ship&&o.ship!=='賣貨便')t.push(ic('meet')+esc(o.ship));
   return t.length?`<p class="shipln">${t.join('　')}${o.tog?'　・全部到齊一起出':''}</p>`:''}
 /* ---------- 新增 / 編輯 ---------- */
@@ -761,10 +766,10 @@ function vPack(){
   const fchips=PKF.filter(f=>!f[2]||slSel).map(([id,lb])=>{const n=all.filter(T[id]).length;return `<button class="chip fchip${id===pkF?' on':''}" data-pkf="${id}">${esc(lb)} <b>${n}</b></button>`}).join('');
   const card=o=>{const X=per[o.id],L=X.pk[pkSel],others=Object.keys(X.pk).filter(k=>k!==pkSel).sort(pkSort),done=shipped(o,pkSel);
     const sls=slOf(o,pkSel),badges=[dupTag(dupN(o)),slSel&&!o.personal?(sh(o)?(ok(o)?'<em class="st st-ok">已對帳</em>':`<em class="st st-shop">${esc((shopById(sh(o))||{}).name||'賣場')}</em>`):'<em class="st st-no">沒放賣場</em>'):'',done?'<em class="st st-done">已出貨</em>':pkd(o)?'<em class="st st-pk">已包好</em>':''].join('');
-    return `<article class="slip s${ST.indexOf(o.status)}"><div class="top"><div><a class="cust golink" href="#orders" data-goto="${esc(o.id)}" title="到訂單頁看這張單">@${esc(o.customer)} ${ic('link')}</a><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.personal?' · 自用':o.status==='已確認'?' · 還沒收款':''}</div></div><div class="sts">${badges}</div></div>
+    return `<article class="slip s${ST.indexOf(o.status)}" data-oid="${esc(o.id)}"><div class="top"><div><a class="cust golink" href="#orders" data-goto="${esc(o.id)}" title="到訂單頁看這張單">@${esc(o.customer)} ${ic('link')}</a><div class="muted">#${o.seq??'-'} · ${esc(o.status)}${o.personal?' · 自用':o.status==='已確認'?' · 還沒收款':''}</div></div><div class="sts">${badges}</div></div>
     ${(slSel||sls.length)&&!o.personal?slipInfo(o,sls,SD):''}
     <ul class="lines">${L.map(l=>`<li class="got"><span>${esc(label({...l.it,q:l.n}))}</span>${l.sw?swTag(l.sw):''}${bTag(l.a)}</li>`).join('')}${X.wait.map(w=>`<li class="fail"><span>${esc(label({...w.it,q:w.n}))}</span><em>還沒買到</em></li>`).join('')}</ul>
-    ${others.length?`<p class="muted" style="margin:2px 0">這張單還有：${others.map(k=>`${pkIcon(k)} ${esc(pkName(k))} ${X.pk[k].reduce((a,l)=>a+l.n,0)} 件${(o.pdone||{})[k]?'（已出）':''}`).join('、')}</p>`:''}
+    ${others.length?`<p class="muted" style="margin:2px 0">這張單還有：${others.map(k=>pkLink(o,k,X.pk[k].reduce((a,l)=>a+l.n,0))).join('、')}</p>`:''}
     ${o.avoid?`<p class="avoid">${ic('alert')}避開出貨時段：${esc(o.avoid)}</p>`:''}
     ${o.tog?'<p class="note">客人要全部到齊再一起出</p>':''}${o.note?`<p class="note">${esc(o.note)}</p>`:''}
     ${slSel&&!done?`<div class="shoprow">${SHOPS().length?`<label>賣場 <select class="mini" data-pshop="${esc(o.id)}" data-k="${esc(pkSel)}"><option value="">不放連結</option>${SHOPS().map(s=>`<option value="${esc(s.id)}"${sh(o)===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}${sh(o)&&!shopById(sh(o))?'<option selected value="'+esc(sh(o))+'">（已刪除的賣場）</option>':''}</select></label>${sh(o)?`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:20px;min-height:20px" data-pok="${esc(o.id)}" data-k="${esc(pkSel)}"${ok(o)?' checked':''}> 已對帳（客人按鈕反灰）</label>`:''}`:'<span class="muted">到「設定 → 出貨」加賣貨便賣場後，這裡可以選</span>'}</div>`:''}
@@ -780,6 +785,7 @@ function vPack(){
   <div class="fbar"><span class="muted">篩選</span><div class="chips" style="flex-wrap:wrap">${fchips}</div></div>
   <section class="prod"><div class="ph"><b>${pkIcon(pkSel)} ${esc(pkName(pkSel))}・${esc(PKF.find(f=>f[0]===pkF)[1])}</b><span class="muted">${list.length} 人・${nItems} 件${list.length?' <button class="mini" id="pkcopy">複製帳號</button> <button class="mini" id="pktrk">複製帳號＋追蹤連結</button>':''}</span></div>${list.length?`<ul class="lines" style="padding:8px 14px 12px">${pick}</ul>`:'<p class="muted" style="padding:0 14px 10px;margin:0">這個分類沒有人</p>'}</section>
   ${list.map(card).join('')}<div style="height:30px"></div>`;
+  if(GOPK){const id=GOPK;GOPK='';flashCard(id,'找不到這一包')}
 }
 async function pkDone(id,k,btn){const o=orders.find(x=>x.id===id);if(!o)return;
   if(btn.textContent!=='確定出貨？'){btn.textContent='確定出貨？';return}
@@ -973,6 +979,7 @@ document.addEventListener('click',async e=>{
   if(ds.slnew)return slipEdit('',ds.slnew);if(ds.sled)return slipEdit(ds.sled);if(b.id==='slsave')return slipSave(b);if(b.id==='sldel')return slipDel();if(b.id==='sledx'){SL.ed=null;return vPack()}
   if(b.id==='slok')return slipCommit(b);
   if(b.id==='slcancel'){SL.plan=null;return vPack()}
+  if(ds.gopk){e.preventDefault();const o=orders.find(x=>x.id===ds.gopk);if(!o)return;pkSel=ds.k;pkQ='';pkF=(o.pdone||{})[ds.k]||o.status==='已出貨'?'shipped':'all';GOPK=o.id;if(view==='pack')vPack();else location.hash='#pack';return}
   if(ds.goto){e.preventDefault();q='';fst='all';fbuy='';GOTO=ds.goto;if(view==='orders')oList();else location.hash='#orders';return}
   if(b.id==='swok')return swapCommit(b);
   if(b.id==='swcancel'){SW.k=SW.from=SW.to='';return vPack()}
