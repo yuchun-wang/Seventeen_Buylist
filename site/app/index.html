@@ -611,7 +611,8 @@ async function reqAct(kind,id,btn){
 // 一張一鍵，兩個人同時改不同張不會互蓋。不放進 public/，追蹤頁和下單頁看不到。
 // 來源有兩種：網站上手動加／改；匯入賣貨便 Excel（只在瀏覽器裡解析）。匯入不會蓋掉手動改過的欄位。
 const SL={plan:null,err:'',ed:null,arm:false};
-const SLF=[['n','貼紙姓名'],['s','門市'],['a','客人帳號'],['t','品項'],['d','配送單編號'],['m','備註']];
+// 可以手動改的欄位。品項不開放改，只跟著賣貨便的訂單走
+const SLF=[['n','貼紙姓名'],['s','門市'],['a','客人帳號'],['d','配送單編號'],['m','備註']];
 const SLIPS=()=>Object.values(cfg.slips||{}).filter(x=>x&&x.no).sort((a,b)=>String(b.no).localeCompare(String(a.no)));
 async function unzipXlsx(buf){
   const dv=new DataView(buf),u8=new Uint8Array(buf),td=new TextDecoder(),out={};let e=buf.byteLength-22;
@@ -670,6 +671,8 @@ function slipCtx(){const A=alloc(),BA=batchAlloc(A),by={},sib={};
 // 這張貼紙對到網站的哪一包：先找內容完全一樣的，再看幾包一起寄、同一人分兩張單的情況
 function slipMatch(s,C){const B=C.by[s.a],u=slipUnits(s.t);if(!B)return{st:'none',pk:[],wait:[],u};
   const all=B.pk,sl=all.filter(p=>p.k.startsWith('賣貨便｜')),un=L=>L.flatMap(p=>p.u),R=(st,pk,x={})=>({st,pk,wait:B.wait,u,...x});
+  // 手動填的沒有品項，直接照網站的包裹，不比對
+  if(!s.t&&all.length)return R('ok',sl.length?sl:all);
   for(const p of [...sl].sort((a,b)=>a.done-b.done))if(unitDiff(u,p.u).ok)return R('ok',[p]);
   for(const L of [sl,all])if(L.length&&unitDiff(u,un(L)).ok)return R('ok',L);
   const S=C.sib[s.a]||[s];
@@ -706,13 +709,13 @@ function slipPlanHtml(){if(SL.err)return `<p class="avoid">${ic('alert')}${esc(S
   <div class="row">${ch?'<button class="pri" id="slok">確定更新</button>':'<span class="muted" style="align-self:center">沒有要更新的。</span>'}<button id="slcancel">取消</button></div></div>`}
 // 手動加／改一張
 function slipForm(){const E=SL.ed;return `<div class="shprev form" id="slform"><b>${E.isNew?'填收件資料':'修改收件資料'}</b>
-  ${SLF.map(([k,t])=>`<label for="sle-${k}">${t}${k==='t'?'（一件寫一次，例如：手機支架喆 x1 滑鼠墊 x1）':''}</label>${k==='t'?`<textarea id="sle-t" data-sle="t" rows="2">${esc(E.v.t)}</textarea>`:`<input id="sle-${k}" data-sle="${k}" value="${esc(E.v[k])}" autocomplete="off"${k==='a'?' list="slacc"':''}>`}`).join('')}
+  ${SLF.map(([k,t])=>`<label for="sle-${k}">${t}</label><input id="sle-${k}" data-sle="${k}" value="${esc(E.v[k])}" autocomplete="off"${k==='a'?' list="slacc"':''}>`).join('')}
   <datalist id="slacc">${[...new Set(orders.filter(o=>!o.personal&&o.status!=='取消').map(o=>o.customer))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
   <div class="row"><button class="pri" id="slsave">儲存</button><button id="sledx">取消</button>${E.isNew?'':`<button class="danger" id="sldel">${SL.arm?'確定刪除？':'刪除收件資料'}</button>`}</div></div>`}
 function slipEdit(no,oid){const o=no&&(cfg.slips||{})[no];if(no&&!o)return;SL.arm=false;const c=orders.find(x=>x.id===oid);SL.ed={no,isNew:!no,card:oid,v:Object.fromEntries(SLF.map(([k])=>[k,o?o[k]||'':k==='a'&&c?c.customer:'']))};vPack();const f=$('#slform');if(f)f.scrollIntoView({block:'center'})}
 async function slipSave(btn){const E=SL.ed,v=Object.fromEntries(SLF.map(([k])=>[k,String(E.v[k]||'').trim()]));v.a=norm(v.a);if(!v.n||!v.a)return toast('姓名和客人帳號要填');
   const o=(cfg.slips||{})[E.no];if(!E.isNew&&!o)return toast('這張已經被刪掉了');
-  const no=E.isNew?'手動-'+rid().slice(0,6):E.no,ed=o&&!o.man?[...new Set([...(o.ed||[]),...SLF.map(f=>f[0]).filter(k=>v[k]!==(o[k]||''))])]:[],x={...(o||{no,man:true}),...v,...(ed.length?{ed}:{})};
+  const no=E.isNew?'手動-'+rid().slice(0,6):E.no,ed=o&&!o.man?[...new Set([...(o.ed||[]),...SLF.map(f=>f[0]).filter(k=>v[k]!==(o[k]||''))])]:[],x={...(o||{no,man:true,t:''}),...v,...(ed.length?{ed}:{})};
   btn.disabled=true;try{await db.doc('config/main').update({slips:{[no]:x}});cfg.slips={...(cfg.slips||{}),[no]:x};SL.ed=null;toast('已儲存');vPack()}catch(er){fail(er);btn.disabled=false}}
 async function slipDel(){if(!SL.arm){SL.arm=true;return vPack()}const no=SL.ed.no;SL.arm=false;
   try{await db.doc('config/main').update({slips:{[no]:db.del()}});if(cfg.slips)delete cfg.slips[no];SL.ed=null;toast('已刪除收件資料');vPack()}catch(er){fail(er)}}

@@ -48,6 +48,8 @@ const slips=T.parseSlips([[['x'],['訂單編號','收件人姓名','取件地址
 assert.deepEqual(slips.map(s=>s.a),['c1','c1','c2','c9']);
 T.load({products:[P({bought:{'喆':4}})],orders:[O('c1',1,{items:[{p:'a',v:'喆',q:2}]}),O('c2',2)],cfg:{slips:Object.fromEntries(slips.map(s=>[s.no,s]))}});
 assert.deepEqual(slips.map(s=>T.slipMatch(s,T.slipCtx()).st),['split','split','ok','none']);
+assert.equal(T.slipMatch({no:'M',n:'李*華',s:'',a:'c2',t:''},T.slipCtx()).st,'ok');
+assert.ok(!/\['t',/.test(script('app/index.html').match(/const SLF=.*/)[0]),'品項不開放修改');
 // 同名記號：不同客人才算，同一人兩張不算
 assert.equal(T.slipDups()('王*明'),0);assert.equal(T.slipDups([{n:'陳*安',a:'x'},{n:'陳*安',a:'y'}])('陳*安'),2);
 // 再匯入是合併：手動改過的欄位留著、Excel 沒有的先留著、手動加的單換成正式單
